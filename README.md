@@ -52,12 +52,14 @@ Anordnungs-Panel um und meldet ab.
 
 | Ansicht | Beschreibung |
 |---|---|
-| ![Startseite](docs/screenshots/01-startseite.png) | Startseite mit Kacheln, Suche und Tag-Filter. |
-| ![Anwendungen](docs/screenshots/02-anwendungen.png) | Verwaltung der Lesezeichen. |
-| ![Einstellungen](docs/screenshots/03-einstellungen.png) | Design, Suche und Anzeigeoptionen. |
+| ![Startseite](docs/screenshots/01-startseite.png) | Startseite mit eigenen Icons, farbigen Kacheln, Hintergrundbild, Kategorie-Reitern und frei angeordneten Kachelgruppen. |
+| ![Anwendungen](docs/screenshots/02-anwendungen.png) | Verwaltung der Lesezeichen mit Kategorie-Zuordnung. |
+| ![Einstellungen](docs/screenshots/03-einstellungen.png) | Design, Hintergrundbild, Suche und Anzeigeoptionen. |
 | ![Benutzer](docs/screenshots/04-benutzer.png) | Benutzerverwaltung. |
+| ![Kategorie](docs/screenshots/05-kategorie.png) | Kategorie „Zuhause“ mit eigener Akzentfarbe, eigenem Hintergrund und großen Kacheln im Raster. |
+| ![Kategorie bearbeiten](docs/screenshots/06-kategorie-bearbeiten.png) | Einstellungen einer Kategorie: Name, Symbol, Akzentfarbe, Hintergrundbild, Anordnung, Kachelgröße. |
 
-Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit Beispieldaten und Platzhalter-Adressen.
+Die Screenshots zeigen eine eigens angelegte Demo-Instanz mit Beispieldaten und Platzhalter-Adressen. Die App-Icons stammen aus der Sammlung [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) (Apache-2.0); die Logos und Namen sind Marken ihrer jeweiligen Inhaber und dienen nur zur Kennzeichnung. Die Hintergrundbilder wurden eigens für die Demo erstellt.
 
 ## Bedienung
 
