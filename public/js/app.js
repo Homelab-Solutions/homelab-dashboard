@@ -6,7 +6,7 @@
 
 import { api } from './api.js';
 import { esc, icon, toast } from './util.js';
-import { loadBookmarks, loadSession, loadSettings, state } from './state.js';
+import { applyLook, loadBookmarks, loadSession, loadSettings, state } from './state.js';
 
 import * as home from './views/home.js';
 import * as apps from './views/apps.js';
@@ -108,6 +108,7 @@ async function render() {
 
     const changed = mounted !== view;
     state.view = view;
+    applyLook();
     document.title = `${state.settings.dashboardTitle || 'Homelab'} - Dashboard`;
     renderToolbar();
 

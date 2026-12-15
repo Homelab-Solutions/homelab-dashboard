@@ -14,7 +14,8 @@ import {
   tagsToArray,
   toast,
 } from '../util.js';
-import { canEdit, loadBookmarks, rerender, state, tileMarkup } from '../state.js';
+import { canEdit, loadBookmarks, patchSettings, rerender, state, tileMarkup } from '../state.js';
+import { categoriesOf, categoryIdOf, categorySelect } from '../categories.js';
 
 const MAX_ICON_BYTES = 1024 * 1024;
 
@@ -34,11 +35,13 @@ function emptyDraft() {
     textColor: '',
     enabled: true,
     shared: false,
+    category: '',
   };
 }
 
-export function startNew() {
+export function startNew(category = '') {
   draft = emptyDraft();
+  draft.category = category;
   iconCandidates = [];
   state.editingId = 'new';
 }
@@ -55,6 +58,7 @@ function startEdit(bookmark) {
     textColor: bookmark.textColor,
     enabled: bookmark.enabled,
     shared: bookmark.shared,
+    category: categoryIdOf(state.settings, bookmark),
   };
   iconCandidates = [];
   state.editingId = bookmark.id;
@@ -182,8 +186,16 @@ function editorMarkup() {
           <div class="field">
             <label for="fUrl">URL *</label>
             <input type="text" id="fUrl" value="${esc(draft.url)}" maxlength="2048"
-                   placeholder="z.B. 10.10.50.10:8080 oder https://cloud.example.com" spellcheck="false">
+                   placeholder="z.B. host:8080 oder https://cloud.example.com" spellcheck="false">
           </div>
+          ${
+            categoriesOf(state.settings).length
+              ? `<div class="field">
+                   <label for="fCategory">Kategorie</label>
+                   ${categorySelect(state.settings, draft.category, 'id="fCategory"')}
+                 </div>`
+              : ''
+          }
           <div class="field">
             <label for="fTags">Tags (Komma getrennt)</label>
             <input type="text" id="fTags" value="${esc(draft.tags)}"
@@ -236,6 +248,18 @@ function editorMarkup() {
 
 /* -------------------------------- Liste -------------------------------- */
 
+function hasCategories() {
+  return categoriesOf(state.settings).length > 0;
+}
+
+/** Zuordnung eines Lesezeichens zu einer Kategorie speichern ('' = keine). */
+function assignCategory(bookmarkId, categoryId) {
+  const categoryOf = { ...(state.settings.categoryOf || {}) };
+  if (categoryId) categoryOf[String(bookmarkId)] = categoryId;
+  else delete categoryOf[String(bookmarkId)];
+  return patchSettings({ categoryOf }, { immediate: true });
+}
+
 function rowMarkup(bookmark, index, total) {
   const editable = canEdit(bookmark);
   const isOwn = bookmark.userId === state.user.id;
@@ -278,6 +302,15 @@ function rowMarkup(bookmark, index, total) {
           .map((tag) => `<span>${esc(tag)}</span>`)
           .join('')}
       </div>
+      ${
+        hasCategories()
+          ? `<div class="list-cat">${categorySelect(
+              state.settings,
+              categoryIdOf(state.settings, bookmark),
+              `data-cat-select aria-label="Kategorie von ${esc(bookmark.title)}"`
+            )}</div>`
+          : ''
+      }
       <div class="list-actions">
         ${
           editable
@@ -297,6 +330,10 @@ function rowMarkup(bookmark, index, total) {
 }
 
 export function render(container) {
+  if (state.requestNew !== undefined) {
+    startNew(state.requestNew);
+    state.requestNew = undefined;
+  }
   const own = state.bookmarks.filter((b) => b.userId === state.user.id);
   const others = state.bookmarks.filter((b) => b.userId !== state.user.id);
 
@@ -322,13 +359,14 @@ export function render(container) {
 
     ${draft ? editorMarkup() : ''}
 
-    <div class="list">
+    <div class="list ${hasCategories() ? 'with-cat' : ''}">
       <div class="list-head">
         <div></div>
         <div>Bild</div>
         <div>Titel</div>
         <div>URL</div>
         <div>Tags</div>
+        ${hasCategories() ? '<div>Kategorie</div>' : ''}
         <div style="text-align:right">Aktionen</div>
       </div>
       ${
@@ -398,6 +436,9 @@ function wireEditor(container) {
   });
   bind('#fShared', 'change', (e) => {
     draft.shared = e.target.checked;
+  });
+  bind('#fCategory', 'change', (e) => {
+    draft.category = e.target.value;
   });
 
   bind('#colorPicker', 'input', (e) => {
@@ -555,8 +596,12 @@ async function saveDraft() {
       enabled: draft.enabled,
       shared: draft.shared,
     };
-    if (draft.id === null) await api.createBookmark(payload);
-    else await api.updateBookmark(draft.id, payload);
+    let saved;
+    if (draft.id === null) saved = (await api.createBookmark(payload)).bookmark;
+    else saved = (await api.updateBookmark(draft.id, payload)).bookmark;
+    if (saved && (draft.category || '') !== categoryIdOf(state.settings, saved)) {
+      await assignCategory(saved.id, draft.category);
+    }
     cancelEdit();
     await loadBookmarks();
     toast('Gespeichert.', 'success');
@@ -610,6 +655,18 @@ function wireList(container) {
   }
 
   container.querySelectorAll('.list-row[data-id]').forEach((row) => {
+    const select = row.querySelector('[data-cat-select]');
+    if (select) {
+      select.addEventListener('change', async () => {
+        try {
+          await assignCategory(Number(row.dataset.id), select.value);
+          toast('Kategorie gespeichert.', 'success');
+        } catch (err) {
+          toast(err.message, 'error');
+          rerender();
+        }
+      });
+    }
     row.addEventListener('click', async (event) => {
       const button = event.target.closest('[data-act]');
       if (!button) return;

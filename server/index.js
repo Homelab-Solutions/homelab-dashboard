@@ -99,6 +99,11 @@ async function main() {
       index: false,
       maxAge: config.env === 'production' ? '1h' : 0,
       etag: true,
+      // Skripte und Styles nach Updates sofort neu laden (ETag-Pruefung statt
+      // Stunden-Cache); Bilder/Icons duerfen weiter zwischengespeichert werden.
+      setHeaders(res, filePath) {
+        if (/\.(js|mjs|css|html)$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
+      },
     })
   );
 

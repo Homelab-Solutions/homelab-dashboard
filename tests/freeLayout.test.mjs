@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitsFreeLayout, rectsOverlap } from '../public/js/freeLayout.js';
+import { fitsFreeLayout, rectsOverlap, resolveFreeLayout } from '../public/js/freeLayout.js';
 
 test('kollisionsfreies, passendes Layout -> true', () => {
   const tiles = [
@@ -123,4 +123,34 @@ test('rectsOverlap: unveraendertes Verhalten fuer die Drag-Blockade', () => {
   const b = { x: 108, y: 0, width: 100, height: 100 };
   assert.equal(rectsOverlap(a, b, 8), false);
   assert.equal(rectsOverlap(a, { ...b, x: 107 }, 8), true);
+});
+
+test('resolveFreeLayout: Ueberlappung und Rand fuehren nicht zum Raster', () => {
+  const sizes = { 1: { width: 150, height: 100 }, 2: { width: 150, height: 100 }, 3: { width: 150, height: 100 } };
+  const tiles = [
+    { id: 1, x: 0, y: 0 },
+    { id: 2, x: 50, y: 50 },
+    { id: 3, x: 1150, y: 750 },
+  ];
+  const r = resolveFreeLayout(tiles, 1200, 300, sizes);
+  assert.deepEqual(r.positions[1], { x: 0, y: 0 });
+  assert.deepEqual(r.moved.sort(), [2, 3]);
+  const rects = Object.entries(r.positions).map(([id, p]) => ({ ...p, ...sizes[id] }));
+  for (let i = 0; i < rects.length; i += 1)
+    for (let j = i + 1; j < rects.length; j += 1) assert.equal(rectsOverlap(rects[i], rects[j]), false);
+  for (const rc of rects) assert.ok(rc.x + rc.width <= 1200 && rc.y + rc.height <= r.height);
+});
+
+test('resolveFreeLayout: passende Anordnung bleibt unveraendert, Flaeche waechst nach unten', () => {
+  const sizes = {};
+  const tiles = [];
+  for (let i = 1; i <= 30; i += 1) {
+    sizes[i] = { width: 200, height: 150 };
+    tiles.push({ id: i, x: 0, y: 0 });
+  }
+  const r = resolveFreeLayout(tiles, 1000, 400, sizes);
+  assert.equal(r.moved.length, 29);
+  assert.ok(r.height > 400);
+  const ok = resolveFreeLayout([{ id: 1, x: 10, y: 20 }], 1000, 400, sizes);
+  assert.deepEqual(ok, { positions: { 1: { x: 10, y: 20 } }, height: 400, moved: [] });
 });

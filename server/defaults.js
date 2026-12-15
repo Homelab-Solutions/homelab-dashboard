@@ -22,6 +22,18 @@ const DEFAULT_SETTINGS = {
   showGreeting: true,
   showClock: true,
   dashboardTitle: 'Homelab',
+  // Kategorien (Reiter auf der Hauptseite), je Benutzer. Leere Felder einer
+  // Kategorie bedeuten "wie in den allgemeinen Einstellungen".
+  categories: [], // [{ id, name, icon, accent, backgroundImage, layout, tileSize }]
+  categoryOf: {}, // { [Lesezeichen-ID]: Kategorie-ID } - gilt auch fuer geteilte
+  showAllCategory: true, // Reiter "Alle" anzeigen
+};
+
+/** Grenzen fuer Kategorien. */
+const CATEGORY_LIMITS = {
+  maxCategories: 30,
+  maxAssignments: 5000,
+  backgroundBytes: 1536 * 1024,
 };
 
 /** Vorkonfigurierte Suchmaschinen (custom = eigene URL). */
@@ -57,4 +69,4 @@ const TILE_COLORS = [
   '#1e293b',
 ];
 
-module.exports = { DEFAULT_SETTINGS, SEARCH_ENGINES, TILE_COLORS };
+module.exports = { DEFAULT_SETTINGS, SEARCH_ENGINES, TILE_COLORS, CATEGORY_LIMITS };

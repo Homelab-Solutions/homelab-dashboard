@@ -3,7 +3,11 @@
 const express = require('express');
 const auth = require('./../auth');
 const config = require('./../config');
-const { normalizeSettings } = require('./../validate');
+const { HttpError, normalizeSettings } = require('./../validate');
+
+/** Obergrenze fuer die gespeicherten Einstellungen eines Benutzers (Bilder
+ *  liegen als Data-URL darin; MariaDB max_allowed_packet ist oft 16 MB). */
+const MAX_SETTINGS_BYTES = 12 * 1024 * 1024;
 const { DEFAULT_SETTINGS, SEARCH_ENGINES, TILE_COLORS } = require('./../defaults');
 
 function createRouter(store) {
@@ -29,6 +33,12 @@ function createRouter(store) {
     try {
       const current = await store.getSettings(req.user.id);
       const merged = normalizeSettings({ ...current, ...(req.body || {}) });
+      if (Buffer.byteLength(JSON.stringify(merged), 'utf8') > MAX_SETTINGS_BYTES) {
+        throw new HttpError(
+          413,
+          'Die Einstellungen sind zu gross - bitte Hintergrundbilder verkleinern oder entfernen.'
+        );
+      }
       await store.saveSettings(req.user.id, merged);
       res.json({ settings: merged });
     } catch (err) {
@@ -38,7 +48,14 @@ function createRouter(store) {
 
   router.post('/reset', async (req, res, next) => {
     try {
-      const fresh = { ...DEFAULT_SETTINGS };
+      // Kategorien und Zuordnungen sind Inhalte, keine Darstellung - sie bleiben.
+      const current = await store.getSettings(req.user.id);
+      const fresh = {
+        ...DEFAULT_SETTINGS,
+        categories: current.categories || [],
+        categoryOf: current.categoryOf || {},
+        showAllCategory: current.showAllCategory !== false,
+      };
       await store.saveSettings(req.user.id, fresh);
       res.json({ settings: fresh });
     } catch (err) {

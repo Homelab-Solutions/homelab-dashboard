@@ -2,6 +2,7 @@
 
 import { api } from './api.js';
 import { debounce, esc, initialOf, readableTextColor, tagsToArray, toast } from './util.js';
+import { effectiveFor, inCategory, resolveActive, storeCategory, storedCategory } from './categories.js';
 
 export const state = {
   user: null,
@@ -16,6 +17,7 @@ export const state = {
   tagFilter: '',
   query: '',
   editingId: null,
+  category: storedCategory(), // aktiver Reiter der Hauptseite
 };
 
 /* ------------------------------ Navigation ----------------------------- */
@@ -47,7 +49,7 @@ export async function loadSettings() {
   state.searchEngines = data.searchEngines;
   state.tileColors = data.tileColors;
   state.version = data.version || '';
-  applySettings(state.settings);
+  applyLook();
   return state.settings;
 }
 
@@ -83,11 +85,28 @@ export function applySettings(settings) {
 
 /* --------------------------- Einstellungen ----------------------------- */
 
+/* Gesendet werden nur die geaenderten Felder (der Server fuehrt sie mit dem
+   gespeicherten Stand zusammen) - sonst gingen bei jeder Kleinigkeit alle
+   Hintergrundbilder mit. */
+const pendingKeys = new Set();
+
+async function flushSettings() {
+  if (!pendingKeys.size) return state.settings;
+  const patch = {};
+  for (const key of pendingKeys) patch[key] = state.settings[key];
+  pendingKeys.clear();
+  const { settings } = await api.saveSettings(patch);
+  // Waehrend der Anfrage erneut geaenderte Felder nicht ueberschreiben
+  const local = {};
+  for (const key of pendingKeys) local[key] = state.settings[key];
+  state.settings = { ...settings, ...local };
+  applyLook();
+  return state.settings;
+}
+
 const pushSettings = debounce(async () => {
   try {
-    const { settings } = await api.saveSettings(state.settings);
-    state.settings = settings;
-    applySettings(settings);
+    await flushSettings();
   } catch (err) {
     toast(err.message, 'error');
   }
@@ -96,17 +115,33 @@ const pushSettings = debounce(async () => {
 /** Einstellung sofort anwenden und verzoegert speichern. */
 export function patchSettings(partial, { immediate = false } = {}) {
   state.settings = { ...state.settings, ...partial };
-  applySettings(state.settings);
-  if (immediate) return savePatchNow(partial);
+  for (const key of Object.keys(partial)) pendingKeys.add(key);
+  applyLook();
+  if (immediate) return flushSettings();
   pushSettings();
   return Promise.resolve(state.settings);
 }
 
-async function savePatchNow() {
-  const { settings } = await api.saveSettings(state.settings);
-  state.settings = settings;
-  applySettings(settings);
-  return settings;
+/* ----------------------------- Kategorien ------------------------------ */
+
+/** Gueltiger aktiver Reiter der Hauptseite. */
+export function activeCategory() {
+  return resolveActive(state.settings, state.bookmarks.filter((b) => b.enabled), state.category);
+}
+
+export function setCategory(id) {
+  state.category = id;
+  storeCategory(id);
+}
+
+/** Einstellungen, die gerade fuer die Darstellung gelten (auf der Hauptseite
+ *  ggf. mit den Werten der aktiven Kategorie). */
+export function lookSettings() {
+  return state.view === 'home' ? effectiveFor(state.settings, activeCategory()) : state.settings;
+}
+
+export function applyLook() {
+  applySettings(lookSettings());
 }
 
 /* ----------------------------- Lesezeichen ----------------------------- */
@@ -121,18 +156,22 @@ export function ownBookmarks() {
   return state.bookmarks.filter((b) => b.userId === state.user.id);
 }
 
-export function allTags() {
+export function allTags(list = state.bookmarks) {
   const set = new Set();
-  for (const bookmark of state.bookmarks) {
+  for (const bookmark of list) {
     for (const tag of tagsToArray(bookmark.tags)) set.add(tag);
   }
   return Array.from(set).sort((a, b) => a.localeCompare(b, 'de'));
 }
 
+/** Sichtbare Lesezeichen des aktiven Reiters. Eine Suche durchsucht alle
+ *  Kategorien, damit nichts uebersehen wird. */
 export function visibleBookmarks() {
   const query = state.query.trim().toLowerCase();
+  const active = activeCategory();
   return state.bookmarks.filter((bookmark) => {
     if (!bookmark.enabled) return false;
+    if (!query && !inCategory(state.settings, bookmark, active)) return false;
     if (state.tagFilter && !tagsToArray(bookmark.tags).includes(state.tagFilter)) return false;
     if (!query) return true;
     return (

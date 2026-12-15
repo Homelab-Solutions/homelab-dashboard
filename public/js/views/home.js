@@ -3,23 +3,41 @@
 import { api } from '../api.js';
 import { debounce, esc, icon, toast } from '../util.js';
 import {
+  activeCategory,
   allTags,
+  applyLook,
   loadBookmarks,
+  lookSettings,
   patchSettings,
   rerender,
   searchUrlFor,
+  setCategory,
   state,
   tileMarkup,
   visibleBookmarks,
 } from '../state.js';
 import {
+  ALL,
+  applyDialogResult,
+  categoriesOf,
+  categoryDialog,
+  fillFreeSlots,
+  findCategory,
+  inCategory,
+  tabsFor,
+  withCategoryPositions,
+} from '../categories.js';
+import {
   FREE_LAYOUT_MIN_WIDTH,
   TILE_GAP,
-  fitsFreeLayout,
+  resolveFreeLayout,
   rectsOverlap,
 } from '../freeLayout.js';
 
 let dragEnabled = false;
+/** Fuer den aktuellen Render-Durchlauf geltende Einstellungen (allgemein,
+ *  ggf. ueberlagert von der aktiven Kategorie). */
+let look = {};
 let clockTimer = null;
 let freeLayoutObserver = null;
 
@@ -116,13 +134,21 @@ function greeting() {
 }
 
 function arrangePanel() {
-  const settings = state.settings;
+  const settings = look;
+  const active = activeCategory();
+  const category = findCategory(state.settings, active);
+  const isAll = active === ALL && categoriesOf(state.settings).length > 0;
+  const scope = category
+    ? `Gilt fuer die Kategorie "${esc(category.name)}".`
+    : isAll
+      ? 'Gilt fuer den Reiter "Alle". Jede Kategorie hat ihre eigene Anordnung.'
+      : 'Raster oder freie Platzierung auf dem Hintergrundbild.';
   return `
     <div class="card" id="arrangePanel">
       <div class="row">
         <div>
           <h3>Anordnung</h3>
-          <small class="hint">Raster oder freie Platzierung auf dem Hintergrundbild.</small>
+          <small class="hint">${scope}</small>
         </div>
         <div class="spacer"></div>
         <button class="btn btn-sm ${settings.layout === 'grid' ? 'btn-primary' : ''}"
@@ -132,8 +158,7 @@ function arrangePanel() {
       </div>
       <div class="row" style="margin-top:14px">
         <label class="switch" title="Kacheln mit der Maus verschieben">
-          <input type="checkbox" id="dragToggle" ${dragEnabled ? 'checked' : ''}
-                 ${settings.layout === 'free' ? '' : 'disabled'}>
+          <input type="checkbox" id="dragToggle" ${dragEnabled && settings.layout === 'free' ? 'checked' : ''}>
           <span>Frei verschieben (Drag &amp; Drop)</span>
         </label>
         <div class="spacer"></div>
@@ -150,21 +175,56 @@ function arrangePanel() {
     </div>`;
 }
 
+function categoryTabs() {
+  const enabled = state.bookmarks.filter((b) => b.enabled);
+  const tabs = tabsFor(state.settings, enabled);
+  const searching = Boolean(state.query.trim());
+  const active = activeCategory();
+  const add = `<button type="button" class="cat-tab cat-add" id="catAdd"
+      title="Neue Kategorie anlegen">${icon('plus', 14)} Kategorie</button>`;
+  if (!tabs.length) return `<div class="cat-tabs cat-tabs-empty">${add}</div>`;
+  return `
+    <div class="cat-tabs" role="tablist" aria-label="Kategorien">
+      ${tabs
+        .map((tab) => {
+          const count = enabled.filter((b) => inCategory(state.settings, b, tab.id)).length;
+          const selected = !searching && tab.id === active;
+          return `<button type="button" class="cat-tab ${selected ? 'active' : ''}" role="tab"
+                    aria-selected="${selected ? 'true' : 'false'}" data-cat="${esc(tab.id)}">
+                    ${tab.icon ? `<span class="cat-icon">${esc(tab.icon)}</span>` : ''}
+                    <span>${esc(tab.name)}</span>
+                    <span class="cat-count">${count}</span>
+                  </button>`;
+        })
+        .join('')}
+      ${
+        findCategory(state.settings, active)
+          ? `<button type="button" class="cat-tab cat-edit" id="catEdit"
+               title="Kategorie bearbeiten" aria-label="Kategorie bearbeiten">${icon('settings', 14)}</button>`
+          : ''
+      }
+      ${add}
+      ${searching ? '<small class="hint cat-search-hint">Suche in allen Kategorien</small>' : ''}
+    </div>`;
+}
+
 export function render(container) {
-  const settings = state.settings;
+  look = lookSettings();
+  const settings = look;
   const bookmarks = visibleBookmarks();
-  const tags = allTags();
+  const active = activeCategory();
+  const tags = allTags(
+    state.bookmarks.filter((b) => b.enabled && inCategory(state.settings, b, active))
+  );
+  if (state.tagFilter && !tags.includes(state.tagFilter)) state.tagFilter = '';
   const free = settings.layout === 'free';
 
-  // Freie Anordnung: fehlende Positionen sinnvoll vorbelegen
-  const prepared = bookmarks.map((bookmark, index) => {
-    if (!free || (bookmark.posX !== null && bookmark.posY !== null)) return bookmark;
-    return {
-      ...bookmark,
-      posX: (index % 6) * 15.5 + 1,
-      posY: Math.floor(index / 6) * 21 + 1,
-    };
-  });
+  // Freie Anordnung: in einer Kategorie gelten deren eigene Positionen;
+  // fehlende Positionen werden auf freie Plaetze vorbelegt.
+  const category = findCategory(state.settings, active);
+  const prepared = free
+    ? fillFreeSlots(withCategoryPositions(bookmarks, category))
+    : bookmarks;
 
   container.innerHTML = `
     <div class="dash-head">
@@ -198,6 +258,8 @@ export function render(container) {
         : ''
     }
 
+    ${categoryTabs()}
+
     ${state.arrangeMode ? arrangePanel() : ''}
 
     ${
@@ -224,8 +286,14 @@ export function render(container) {
              ${prepared.map((bookmark) => tileMarkup(bookmark, settings)).join('')}
            </div>`
         : `<div class="empty">
-             <p>Noch keine aktiven Lesezeichen vorhanden.</p>
-             <button class="btn btn-primary" data-goto="apps">${icon(
+             <p>${
+               state.query.trim()
+                 ? 'Keine passenden Lesezeichen gefunden.'
+                 : active !== ALL
+                   ? 'In dieser Kategorie sind noch keine aktiven Lesezeichen.'
+                   : 'Noch keine aktiven Lesezeichen vorhanden.'
+             }</p>
+             <button class="btn btn-primary" data-new-bookmark>${icon(
                'plus'
              )} Lesezeichen anlegen</button>
            </div>`
@@ -319,34 +387,16 @@ function applyFreeLayout(tilesEl, prepared) {
   const containerWidth = tilesEl.clientWidth;
   // Nominale, vom Stylesheet vorgegebene Hoehe (.tiles.free min-height) - die
   // stabile Referenz, auf die sich die gespeicherten Y-Prozentwerte beziehen.
-  // Es entsteht dadurch nie ein kuenstlich vergroesserter, scrollender Container.
   const containerHeight = measureNominalHeight(tilesEl);
   const tileEls = Array.from(tilesEl.querySelectorAll('.tile[data-id]'));
 
-  let fits;
-  if (!tileEls.length) {
-    fits = true;
-  } else if (isCompactViewport() || containerWidth < FREE_LAYOUT_MIN_WIDTH) {
-    fits = false;
-  } else {
-    const byBookmarkId = new Map(prepared.map((b) => [b.id, b]));
-    const tileSizes = {};
-    const tiles = tileEls.map((el) => {
-      const id = Number(el.dataset.id);
-      const bookmark = byBookmarkId.get(id);
-      const leftPct = bookmark && bookmark.posX !== null ? bookmark.posX : 0;
-      const topPct = bookmark && bookmark.posY !== null ? bookmark.posY : 0;
-      tileSizes[id] = { width: el.offsetWidth, height: el.offsetHeight };
-      return {
-        id,
-        x: (leftPct / 100) * containerWidth,
-        y: (topPct / 100) * containerHeight,
-      };
-    });
-    fits = fitsFreeLayout(tiles, containerWidth, containerHeight, tileSizes, TILE_GAP);
-  }
-
-  const useFree = decideFreeLayoutMode(fits, containerWidth);
+  // Raster nur noch bei wirklich schmalem Fenster (Phone/Tablet bzw. Container
+  // schmaler als FREE_LAYOUT_MIN_WIDTH). Ueberlappungen oder Kacheln unter dem
+  // Rand fuehren NICHT mehr zum Raster: sie werden nur fuer die Anzeige auf
+  // einen freien Platz gesetzt (siehe resolveFreeLayout), gespeichert wird erst
+  // beim Verschieben.
+  const narrow = isCompactViewport() || containerWidth < FREE_LAYOUT_MIN_WIDTH;
+  const useFree = decideFreeLayoutMode(!tileEls.length || !narrow, containerWidth);
   freeLayoutIsFree = useFree;
 
   if (!useFree) {
@@ -357,8 +407,33 @@ function applyFreeLayout(tilesEl, prepared) {
   }
 
   tilesEl.classList.remove('is-compact');
-  tilesEl.style.minHeight = '';
   showLayoutHint(tilesEl, false);
+  if (!tileEls.length) {
+    tilesEl.style.minHeight = '';
+    return;
+  }
+
+  const byBookmarkId = new Map(prepared.map((b) => [b.id, b]));
+  const tileSizes = {};
+  const tiles = tileEls.map((el) => {
+    const id = Number(el.dataset.id);
+    const bookmark = byBookmarkId.get(id);
+    const leftPct = bookmark && bookmark.posX !== null ? bookmark.posX : 0;
+    const topPct = bookmark && bookmark.posY !== null ? bookmark.posY : 0;
+    tileSizes[id] = { width: el.offsetWidth, height: el.offsetHeight };
+    return { id, x: (leftPct / 100) * containerWidth, y: (topPct / 100) * containerHeight };
+  });
+  const result = resolveFreeLayout(tiles, containerWidth, containerHeight, tileSizes, TILE_GAP);
+
+  // Oben in Pixeln, damit eine nach unten gewachsene Flaeche die Kacheln nicht
+  // mitverschiebt (Prozent bezoegen sich sonst auf die neue Hoehe).
+  tileEls.forEach((el) => {
+    const pos = result.positions[Number(el.dataset.id)];
+    if (!pos) return;
+    el.style.left = `${(pos.x / containerWidth) * 100}%`;
+    el.style.top = `${pos.y}px`;
+  });
+  tilesEl.style.minHeight = result.height > containerHeight ? `${Math.ceil(result.height)}px` : '';
 }
 
 /** Registriert Neuberechnung bei Groessenaenderung des Containers und nach dem
@@ -424,6 +499,68 @@ function wire(container, prepared) {
     });
   }
 
+  // Auf schmalen Bildschirmen scrollt die Reiterleiste seitlich - aktiven Reiter zeigen
+  const activeTab = container.querySelector('.cat-tab.active');
+  if (activeTab && activeTab.parentElement.scrollWidth > activeTab.parentElement.clientWidth) {
+    activeTab.parentElement.scrollLeft =
+      activeTab.offsetLeft - activeTab.parentElement.offsetLeft - 24;
+  }
+
+  container.querySelectorAll('[data-cat]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      setCategory(tab.dataset.cat);
+      state.tagFilter = '';
+      if (state.query) state.query = '';
+      dragEnabled = false;
+      applyLook();
+      rerender();
+    });
+  });
+
+  const catAdd = container.querySelector('#catAdd');
+  if (catAdd) {
+    catAdd.addEventListener('click', async () => {
+      const result = await categoryDialog(null, { globalAccent: state.settings.accent });
+      if (!result) return;
+      try {
+        await patchSettings(applyDialogResult(state.settings, null, result), { immediate: true });
+        setCategory(result.category.id);
+        applyLook();
+        toast(`Kategorie "${result.category.name}" angelegt.`, 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      rerender();
+    });
+  }
+
+  const catEdit = container.querySelector('#catEdit');
+  if (catEdit) {
+    catEdit.addEventListener('click', async () => {
+      const original = findCategory(state.settings, activeCategory());
+      if (!original) return;
+      const result = await categoryDialog(original, { globalAccent: state.settings.accent });
+      if (!result) return;
+      try {
+        await patchSettings(applyDialogResult(state.settings, original, result), {
+          immediate: true,
+        });
+        toast(result.action === 'delete' ? 'Kategorie geloescht.' : 'Gespeichert.', 'success');
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      rerender();
+    });
+  }
+
+  container.querySelectorAll('[data-new-bookmark]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const active = activeCategory();
+      state.requestNew = findCategory(state.settings, active) ? active : '';
+      window.location.hash = '#/apps';
+    });
+  });
+
   container.querySelectorAll('[data-tag]').forEach((chip) => {
     chip.addEventListener('click', () => {
       state.tagFilter = chip.dataset.tag;
@@ -434,15 +571,17 @@ function wire(container, prepared) {
   container.querySelectorAll('[data-layout]').forEach((button) => {
     button.addEventListener('click', async () => {
       if (button.dataset.layout === 'grid') dragEnabled = false;
-      await patchSettings({ layout: button.dataset.layout }, { immediate: true });
+      await patchLook({ layout: button.dataset.layout });
       rerender();
     });
   });
 
   const dragToggle = container.querySelector('#dragToggle');
   if (dragToggle) {
-    dragToggle.addEventListener('change', () => {
+    dragToggle.addEventListener('change', async () => {
       dragEnabled = dragToggle.checked;
+      // Verschieben setzt die freie Anordnung voraus: bei Raster automatisch umschalten.
+      if (dragEnabled && look.layout !== 'free') await patchLook({ layout: 'free' });
       rerender();
     });
   }
@@ -450,7 +589,7 @@ function wire(container, prepared) {
   const tileSize = container.querySelector('#tileSizeSelect');
   if (tileSize) {
     tileSize.addEventListener('change', async () => {
-      await patchSettings({ tileSize: tileSize.value }, { immediate: true });
+      await patchLook({ tileSize: tileSize.value });
       rerender();
     });
   }
@@ -459,8 +598,19 @@ function wire(container, prepared) {
   if (resetPositions) {
     resetPositions.addEventListener('click', async () => {
       try {
+        const category = findCategory(state.settings, activeCategory());
+        if (category) {
+          await saveCategoryPositions(category.id, () => ({}));
+          toast('Positionen zurueckgesetzt.', 'success');
+          rerender();
+          return;
+        }
+        const shownIds = new Set(prepared.map((b) => b.id));
         const own = state.bookmarks.filter(
-          (b) => b.userId === state.user.id && (b.posX !== null || b.posY !== null)
+          (b) =>
+            b.userId === state.user.id &&
+            shownIds.has(b.id) &&
+            (b.posX !== null || b.posY !== null)
         );
         for (const bookmark of own) {
           await api.setBookmarkPosition(bookmark.id, null, null);
@@ -483,16 +633,33 @@ function wire(container, prepared) {
   const tiles = container.querySelector('#tiles');
   if (tiles) {
     tiles.querySelectorAll('img').forEach((img) => (img.draggable = false));
-    if (state.settings.layout === 'free') {
+    if (look.layout === 'free') {
       setupFreeLayout(tiles, prepared);
     }
     // Auf Phone/Tablet, bei zu schmalem Container oder sobald das gespeicherte
     // Layout nicht mehr kollisionsfrei passt, erzwingt das Raster; Drag & Drop
     // bleibt dann aus, damit ein Klick auf eine Kachel weiterhin den Link
     // oeffnet.
-    if (dragEnabled && state.settings.layout === 'free' && freeLayoutIsFree) {
+    if (dragEnabled && look.layout === 'free' && freeLayoutIsFree) {
       enableDragging(tiles, prepared);
     }
+  }
+}
+
+/** Anordnung/Kachelgroesse speichern: in der aktiven Kategorie, sonst allgemein. */
+async function patchLook(partial) {
+  const category = findCategory(state.settings, activeCategory());
+  try {
+    if (!category) {
+      await patchSettings(partial, { immediate: true });
+      return;
+    }
+    const categories = categoriesOf(state.settings).map((c) =>
+      c.id === category.id ? { ...c, ...partial } : c
+    );
+    await patchSettings({ categories }, { immediate: true });
+  } catch (err) {
+    toast(err.message, 'error');
   }
 }
 
@@ -504,6 +671,14 @@ function openBookmark(bookmark) {
 /** Kacheln per Maus/Touch/Stift frei positionieren (gespeichert wird in Prozent).
  *  Blockiert, statt andere Kacheln zu ueberlagern (Vergleich gegen deren aktuell
  *  angezeigte, nicht die gespeicherten Positionen). */
+/** Aendert die eigenen Positionen einer Kategorie (update: alt -> neu). */
+async function saveCategoryPositions(categoryId, update) {
+  const categories = categoriesOf(state.settings).map((c) =>
+    c.id === categoryId ? { ...c, positions: update(c.positions || {}) } : c
+  );
+  await patchSettings({ categories }, { immediate: true });
+}
+
 function enableDragging(tiles, prepared) {
   let active = null;
   let rafId = null;
@@ -513,7 +688,8 @@ function enableDragging(tiles, prepared) {
     const tile = event.target.closest('.tile');
     if (!tile) return;
     const bookmark = state.bookmarks.find((b) => b.id === Number(tile.dataset.id));
-    if (!bookmark || bookmark.userId !== state.user.id) {
+    const inCategoryView = Boolean(findCategory(state.settings, activeCategory()));
+    if (!bookmark || (!inCategoryView && bookmark.userId !== state.user.id)) {
       toast('Geteilte Lesezeichen koennen hier nicht verschoben werden.', 'error');
       return;
     }
@@ -552,7 +728,9 @@ function enableDragging(tiles, prepared) {
     const x = ((event.clientX - active.rect.left - active.offsetX) / active.rect.width) * 100;
     const y = ((event.clientY - active.rect.top - active.offsetY) / active.refHeight) * 100;
     const clampedX = Math.min(Math.max(x, 0), Math.max(0, 100 - active.widthPct));
-    const clampedY = Math.min(Math.max(y, 0), Math.max(0, 100 - active.heightPct));
+    // Nach unten bis zur tatsaechlichen (ggf. gewachsenen) Flaechenhoehe.
+    const maxYPct = ((Math.max(active.rect.height, active.refHeight) - active.heightPx) / active.refHeight) * 100;
+    const clampedY = Math.min(Math.max(y, 0), Math.max(0, maxYPct));
 
     const candidate = {
       x: (clampedX / 100) * active.rect.width,
@@ -564,7 +742,7 @@ function enableDragging(tiles, prepared) {
     if (blocked) return;
 
     active.tile.style.left = `${clampedX}%`;
-    active.tile.style.top = `${clampedY}%`;
+    active.tile.style.top = `${(clampedY / 100) * active.refHeight}px`;
     active.x = clampedX;
     active.y = clampedY;
     active.moved = true;
@@ -591,14 +769,23 @@ function enableDragging(tiles, prepared) {
     active = null;
     current.tile.classList.remove('dragging');
     if (!current.moved || current.x === undefined) return;
+    const posX = Math.round(current.x * 100) / 100;
+    const posY = Math.round(current.y * 100) / 100;
     try {
-      const { bookmark } = await api.setBookmarkPosition(
-        current.id,
-        Math.round(current.x * 100) / 100,
-        Math.round(current.y * 100) / 100
-      );
-      const index = state.bookmarks.findIndex((b) => b.id === bookmark.id);
-      if (index >= 0) state.bookmarks[index] = bookmark;
+      const category = findCategory(state.settings, activeCategory());
+      let bookmark;
+      if (category) {
+        // In einer Kategorie: eigene Position in den Einstellungen speichern
+        await saveCategoryPositions(category.id, (positions) => ({
+          ...positions,
+          [String(current.id)]: [posX, posY],
+        }));
+        bookmark = { id: current.id, posX, posY };
+      } else {
+        ({ bookmark } = await api.setBookmarkPosition(current.id, posX, posY));
+        const index = state.bookmarks.findIndex((b) => b.id === bookmark.id);
+        if (index >= 0) state.bookmarks[index] = bookmark;
+      }
       // "prepared" ist die Wahrheit fuer Neuberechnungen in diesem Render-
       // Durchlauf (siehe applyFreeLayout) - die frisch gespeicherte Position
       // muss dort ebenfalls ankommen, sonst faellt eine spaetere

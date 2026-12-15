@@ -229,6 +229,25 @@ bis 480px, Tablet 481-900px, Desktop daruber unverandert):
   Karten, nahezu fullscreen-Dialoge auf Phone, Tabellen horizontal scrollbar)
   und alle Schaltflaechen haben mindestens 44x44px Tap-Flaeche.
 
+## Kategorien
+
+Lesezeichen lassen sich in eigene Kategorien einteilen (z. B. Server, Amateurfunk,
+Zuhause, KI). Jede Kategorie erscheint als Reiter auf der Hauptseite.
+
+- **Anlegen/Bearbeiten:** Hauptseite → „+ Kategorie“ bzw. Zahnrad neben dem aktiven
+  Reiter, oder Einstellungen → „Kategorien“ (dort auch Reihenfolge und Reiter „Alle“).
+- **Je Kategorie einstellbar:** Name, Symbol (Emoji), Akzentfarbe, Hintergrundbild
+  (wird beim Hochladen auf max. 1920 px verkleinert), Anordnung (Raster/Frei im Raum),
+  Kachelgröße. Leere Felder übernehmen die allgemeinen Einstellungen.
+- **Zuordnen:** Anwendungen → Spalte „Kategorie“ oder im Lesezeichen-Editor. Das geht
+  auch für freigegebene Lesezeichen anderer Benutzer (die Zuordnung gilt nur für dich).
+- **Reiter:** „Alle“ (abschaltbar, immer als Raster), die Kategorien und „Ohne Kategorie“
+  (nur wenn es dort Lesezeichen gibt). Der zuletzt gewählte Reiter wird im Browser gemerkt.
+- **Suche:** durchsucht immer alle Kategorien.
+- **Löschen** einer Kategorie entfernt nur die Kategorie; die Lesezeichen bleiben erhalten.
+- Kategorien und Zuordnungen liegen in den Benutzer-Einstellungen (keine Schema-Änderung,
+  in Export/Vollsicherung enthalten) und bleiben bei „Auf Standard zurücksetzen“ erhalten.
+
 ## Freie Anordnung ("Frei im Raum")
 
 Die gespeicherten Positionen (Prozentwerte je Lesezeichen) sind die alleinige

@@ -1,6 +1,6 @@
 'use strict';
 
-const { DEFAULT_SETTINGS, SEARCH_ENGINES } = require('./defaults');
+const { DEFAULT_SETTINGS, SEARCH_ENGINES, CATEGORY_LIMITS } = require('./defaults');
 const config = require('./config');
 
 class HttpError extends Error {
@@ -110,13 +110,84 @@ function normalizeBookmark(input = {}) {
     enabled: bool(input.enabled, true) ? 1 : 0,
     shared: bool(input.shared, false) ? 1 : 0,
     pos_x: input.pos_x === null || input.pos_x === undefined ? null : num(input.pos_x, 0, 100, 0),
-    pos_y: input.pos_y === null || input.pos_y === undefined ? null : num(input.pos_y, 0, 100, 0),
+    pos_y: input.pos_y === null || input.pos_y === undefined ? null : num(input.pos_y, 0, 1000, 0),
   };
+}
+
+const CATEGORY_ID_RE = /^[a-z0-9]{1,24}$/;
+const TILE_SIZES = ['small', 'medium', 'large'];
+
+/** Kategorien pruefen; ungueltige oder doppelte Eintraege werden verworfen. */
+function normalizeCategories(value) {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set();
+  const result = [];
+  for (const raw of value) {
+    if (result.length >= CATEGORY_LIMITS.maxCategories) break;
+    if (!raw || typeof raw !== 'object') continue;
+    const id = str(raw.id, 24).toLowerCase();
+    const name = str(raw.name, 40);
+    if (!CATEGORY_ID_RE.test(id) || seen.has(id) || !name) continue;
+    seen.add(id);
+    result.push({
+      id,
+      name,
+      icon: str(raw.icon, 16),
+      accent: normalizeHex(raw.accent, ''),
+      backgroundImage: normalizeImage(
+        raw.backgroundImage,
+        CATEGORY_LIMITS.backgroundBytes,
+        `Das Hintergrundbild der Kategorie "${name}"`
+      ),
+      layout: ['grid', 'free'].includes(raw.layout) ? raw.layout : '',
+      tileSize: TILE_SIZES.includes(raw.tileSize) ? raw.tileSize : '',
+      positions: normalizeCategoryPositions(raw.positions),
+    });
+  }
+  return result;
+}
+
+/** Eigene Kachelpositionen je Kategorie: { "<Lesezeichen-ID>": [x%, y%] }. */
+function normalizeCategoryPositions(value) {
+  const result = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+  let count = 0;
+  for (const [key, pos] of Object.entries(value)) {
+    if (count >= CATEGORY_LIMITS.maxAssignments) break;
+    const bookmarkId = Number(key);
+    if (!Number.isInteger(bookmarkId) || bookmarkId <= 0) continue;
+    if (!Array.isArray(pos) || pos.length !== 2) continue;
+    const [x, y] = pos.map(Number);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    // Y darf ueber 100 % liegen: die freie Flaeche waechst bei vielen Kacheln nach unten.
+    const clamp = (n, max) => Math.round(Math.min(Math.max(n, 0), max) * 100) / 100;
+    result[String(bookmarkId)] = [clamp(x, 100), clamp(y, 1000)];
+    count += 1;
+  }
+  return result;
+}
+
+/** Zuordnung Lesezeichen -> Kategorie; nur bekannte Kategorien bleiben. */
+function normalizeCategoryOf(value, categories) {
+  const valid = new Set(categories.map((c) => c.id));
+  const result = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return result;
+  let count = 0;
+  for (const [key, categoryId] of Object.entries(value)) {
+    if (count >= CATEGORY_LIMITS.maxAssignments) break;
+    const bookmarkId = Number(key);
+    if (!Number.isInteger(bookmarkId) || bookmarkId <= 0) continue;
+    if (typeof categoryId !== 'string' || !valid.has(categoryId)) continue;
+    result[String(bookmarkId)] = categoryId;
+    count += 1;
+  }
+  return result;
 }
 
 function normalizeSettings(input = {}) {
   const base = { ...DEFAULT_SETTINGS };
   const engine = str(input.searchEngine, 32).toLowerCase();
+  const categories = normalizeCategories(input.categories);
 
   return {
     ...base,
@@ -146,6 +217,9 @@ function normalizeSettings(input = {}) {
     showGreeting: bool(input.showGreeting, base.showGreeting),
     showClock: bool(input.showClock, base.showClock),
     dashboardTitle: str(input.dashboardTitle, 60) || base.dashboardTitle,
+    categories,
+    categoryOf: normalizeCategoryOf(input.categoryOf, categories),
+    showAllCategory: bool(input.showAllCategory, base.showAllCategory),
   };
 }
 
@@ -175,6 +249,7 @@ module.exports = {
   HttpError,
   normalizeBookmark,
   normalizeSettings,
+  normalizeCategories,
   normalizeUsername,
   normalizeImage,
   normalizeHex,

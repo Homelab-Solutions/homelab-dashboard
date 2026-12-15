@@ -64,3 +64,58 @@ export function fitsFreeLayout(tiles, containerWidth, containerHeight, tileSizes
 
   return true;
 }
+
+/**
+ * Ordnet die Kacheln fuer die Anzeige kollisionsfrei an, ohne auf das Raster
+ * auszuweichen: Kacheln in ihrer gespeicherten Position bleiben dort, solange
+ * sie seitlich passen und keine schon platzierte Kachel ueberlappen. Alle
+ * anderen bekommen den ersten freien Platz (von oben links). Nach unten darf
+ * die Anordnung ueber die Containerhoehe hinauswachsen (`height` im Ergebnis).
+ * Gespeichert wird nichts; `moved` nennt die nur zur Anzeige verschobenen Ids.
+ *
+ * @returns {{positions: Record<string|number,{x:number,y:number}>, height:number, moved:Array}}
+ */
+export function resolveFreeLayout(tiles, containerWidth, containerHeight, tileSizes, gap = TILE_GAP) {
+  const width = Math.max(0, containerWidth);
+  const placed = [];
+  const positions = {};
+  const moved = [];
+  const sizeOf = (id) => {
+    const s = tileSizes[id] || { width: 0, height: 0 };
+    return { width: Math.max(0, s.width), height: Math.max(0, s.height) };
+  };
+  const free = (rect) =>
+    rect.x >= 0 && rect.y >= 0 && rect.x + rect.width <= width &&
+    !placed.some((other) => rectsOverlap(rect, other, gap));
+
+  const rest = [];
+  for (const tile of tiles) {
+    const rect = { x: tile.x, y: tile.y, ...sizeOf(tile.id) };
+    if (free(rect)) {
+      placed.push(rect);
+      positions[tile.id] = { x: rect.x, y: rect.y };
+    } else {
+      rest.push(tile);
+    }
+  }
+
+  for (const tile of rest) {
+    const size = sizeOf(tile.id);
+    const candidates = [{ x: 0, y: 0 }];
+    for (const r of placed) {
+      candidates.push({ x: r.x + r.width + gap, y: r.y }, { x: 0, y: r.y + r.height + gap }, { x: r.x, y: r.y + r.height + gap });
+    }
+    candidates.sort((a, b) => a.y - b.y || a.x - b.x);
+    let spot = candidates.find((c) => free({ ...c, ...size }));
+    if (!spot) {
+      const bottom = placed.reduce((m, r) => Math.max(m, r.y + r.height + gap), 0);
+      spot = { x: 0, y: bottom };
+    }
+    placed.push({ ...spot, ...size });
+    positions[tile.id] = spot;
+    moved.push(tile.id);
+  }
+
+  const bottom = placed.reduce((m, r) => Math.max(m, r.y + r.height), 0);
+  return { positions, height: Math.max(containerHeight, bottom + (placed.length ? gap : 0)), moved };
+}

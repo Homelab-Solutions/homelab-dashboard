@@ -11,6 +11,67 @@ import {
   toast,
 } from '../util.js';
 import { loadBookmarks, loadSettings, patchSettings, rerender, state } from '../state.js';
+import { applyDialogResult, categoriesOf, categoryDialog } from '../categories.js';
+
+function categoriesCard(s) {
+  const categories = categoriesOf(s);
+  const assigned = Object.keys(s.categoryOf || {});
+  const countOf = (id) => assigned.filter((key) => s.categoryOf[key] === id).length;
+  return `
+    <div class="card">
+      <div class="row">
+        <div>
+          <h2>Kategorien</h2>
+          <small class="hint">Eigene Reiter auf der Hauptseite, z.B. Server, Amateurfunk, Zuhause, KI.
+            Jede Kategorie kann Akzentfarbe, Hintergrundbild, Anordnung und Kachelgroesse
+            selbst festlegen. Zuordnen in der Anwendungsliste.</small>
+        </div>
+        <div class="spacer"></div>
+        <button class="btn btn-primary" id="catNew">${icon('plus')} Neue Kategorie</button>
+      </div>
+      <div style="margin-top:12px">
+        ${
+          categories.length
+            ? categories
+                .map(
+                  (c, i) => `
+          <div class="cat-settings-row" data-cat-id="${esc(c.id)}">
+            <div class="order-btns">
+              <button type="button" data-cat-act="up" title="Nach vorne" ${
+                i === 0 ? 'disabled' : ''
+              }>&#9650;</button>
+              <button type="button" data-cat-act="down" title="Nach hinten" ${
+                i === categories.length - 1 ? 'disabled' : ''
+              }>&#9660;</button>
+            </div>
+            <span class="cat-icon">${esc(c.icon || '')}</span>
+            <span class="cat-name">${esc(c.name)}</span>
+            ${c.accent ? `<span class="cat-swatch" style="background:${esc(c.accent)}" title="Eigene Akzentfarbe"></span>` : ''}
+            ${c.backgroundImage ? `<span title="Eigenes Hintergrundbild">${icon('image', 14)}</span>` : ''}
+            <small class="hint">${countOf(c.id)} Lesezeichen</small>
+            <button type="button" class="btn btn-sm btn-icon" data-cat-act="edit" title="Bearbeiten">${icon(
+              'edit'
+            )}</button>
+          </div>`
+                )
+                .join('')
+            : '<p class="hint">Noch keine Kategorien - alle Lesezeichen erscheinen auf einer Seite.</p>'
+        }
+      </div>
+      ${
+        categories.length
+          ? `<div class="field" style="margin-top:12px">
+               <label class="switch">
+                 <input type="checkbox" data-flag="showAllCategory" ${
+                   s.showAllCategory !== false ? 'checked' : ''
+                 }>
+                 <span>Reiter "Alle" anzeigen</span>
+               </label>
+             </div>`
+          : ''
+      }
+    </div>`;
+}
 
 const MAX_BACKGROUND_BYTES = 6 * 1024 * 1024;
 
@@ -193,6 +254,8 @@ export function render(container) {
       </div>
     </div>
 
+    ${categoriesCard(s)}
+
     <div class="card">
       <h2>Export &amp; Sicherung</h2>
       <p>
@@ -246,6 +309,44 @@ function wire(container) {
     const node = container.querySelector(selector);
     if (node) node.addEventListener(event, handler);
   };
+
+  const editCategory = async (original) => {
+    const result = await categoryDialog(original, { globalAccent: state.settings.accent });
+    if (!result) return;
+    try {
+      await patchSettings(applyDialogResult(state.settings, original, result), {
+        immediate: true,
+      });
+      toast(result.action === 'delete' ? 'Kategorie geloescht.' : 'Gespeichert.', 'success');
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+    rerender();
+  };
+
+  bind('#catNew', 'click', () => editCategory(null));
+
+  container.querySelectorAll('[data-cat-act]').forEach((button) => {
+    button.addEventListener('click', async () => {
+      const id = button.closest('[data-cat-id]').dataset.catId;
+      const categories = categoriesOf(state.settings).slice();
+      const index = categories.findIndex((c) => c.id === id);
+      if (index < 0) return;
+      if (button.dataset.catAct === 'edit') {
+        editCategory(categories[index]);
+        return;
+      }
+      const to = button.dataset.catAct === 'up' ? index - 1 : index + 1;
+      if (to < 0 || to >= categories.length) return;
+      categories.splice(to, 0, categories.splice(index, 1)[0]);
+      try {
+        await patchSettings({ categories }, { immediate: true });
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+      rerender();
+    });
+  });
 
   container.querySelectorAll('[data-theme]').forEach((button) => {
     button.addEventListener('click', async () => {

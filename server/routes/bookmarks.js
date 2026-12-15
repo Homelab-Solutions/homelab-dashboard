@@ -96,7 +96,7 @@ function createRouter(store) {
       const reset = body.posX === null || body.posY === null;
       const updated = await store.updateBookmark(bookmark.id, {
         pos_x: reset ? null : num(body.posX, 0, 100, 0),
-        pos_y: reset ? null : num(body.posY, 0, 100, 0),
+        pos_y: reset ? null : num(body.posY, 0, 1000, 0),
       });
       res.json({ bookmark: toApi(updated) });
     } catch (err) {

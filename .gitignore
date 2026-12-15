@@ -20,3 +20,20 @@ Thumbs.db
 # Datenbank-Dumps und Sicherungen (nie ins Repository)
 *.sql
 *.bak
+
+# --- AppFactory: Veröffentlichungsschutz ---
+.env
+.env.*
+!.env.example
+!.env.template
+!.env.sample
+credentials*
+*.pem
+*.key
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.log
+node_modules/
+data/
