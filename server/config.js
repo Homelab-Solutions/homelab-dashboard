@@ -120,6 +120,7 @@ module.exports = {
   bootstrapAdmin: {
     username: process.env.ADMIN_USER || 'admin',
     password: process.env.ADMIN_PASSWORD || 'admin',
+    ausUmgebung: Boolean(process.env.ADMIN_PASSWORD),
   },
   limits: {
     // Icons/Hintergrundbilder werden als Data-URL gespeichert

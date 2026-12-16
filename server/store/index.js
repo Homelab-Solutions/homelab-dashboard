@@ -51,8 +51,11 @@ async function ensureBootstrapAdmin(store) {
     role: 'admin',
     must_change_password: 1,
   });
+  const hinweis = config.bootstrapAdmin.ausUmgebung
+    ? 'Passwort aus ADMIN_PASSWORD'
+    : `Standardpasswort "${password}"`;
   console.log(
-    `[store] Erst-Administrator "${username}" angelegt - Passwort bitte nach der ersten Anmeldung aendern.`
+    `[store] Erst-Administrator angelegt: Benutzer "${username}", ${hinweis}. Es muss bei der ersten Anmeldung geaendert werden.`
   );
 }
 

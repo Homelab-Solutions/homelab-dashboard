@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.4 – 2026-12-16
+- Erste Anmeldung sofort erkennbar: Standard-Zugang **admin / admin** (ohne `ADMIN_PASSWORD`). Die Anmeldeseite zeigt ihn an und fuellt den Benutzernamen vor, solange das Startpasswort gilt; danach verschwindet der Hinweis. Das Containerlog nennt Benutzer und Standardpasswort. Der Passwortwechsel nach der ersten Anmeldung bleibt Pflicht.
+- Ein gesetztes `ADMIN_PASSWORD` wird nie angezeigt oder protokolliert.
+- Unraid-Template: Variablen `ADMIN_USER` und `ADMIN_PASSWORD` (leer = admin), Hinweis in der Beschreibung.
+
 ## 1.3.3 – 2026-12-16
 - Behoben: Start unter Unraid scheiterte mit `EACCES … /app/data/session.secret`, weil der Container als uid 1000 lief und der Datenordner (appdata) root gehoerte.
 - Neu: Entrypoint uebergibt den Datenordner an `PUID`/`PGID` (Standard 99:100 = Unraid `nobody:users`) und startet die Anwendung mit diesen IDs, nicht als root. Template um `PUID`/`PGID` (erweiterte Ansicht) ergaenzt.

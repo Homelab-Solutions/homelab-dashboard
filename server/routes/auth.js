@@ -2,6 +2,7 @@
 
 const express = require('express');
 const auth = require('./../auth');
+const config = require('./../config');
 const { HttpError, normalizeUsername, checkPassword, str } = require('./../validate');
 
 function publicUser(user) {
@@ -17,6 +18,33 @@ function publicUser(user) {
 
 function createRouter(store) {
   const router = express.Router();
+
+  /**
+   * Erststart-Hinweis fuer die Anmeldeseite: Solange der Erst-Administrator noch das Standardpasswort
+   * hat und es aendern muss, werden Benutzername und Standardpasswort angezeigt (stehen ohnehin in der Doku).
+   * Wurde ADMIN_PASSWORD gesetzt, wird der Wert nie ausgegeben. Nach dem Wechsel liefert die Route nichts mehr.
+   */
+  let erststartVorbei = false;
+  router.get('/erststart', async (_req, res, next) => {
+    try {
+      res.set('Cache-Control', 'no-store');
+      if (erststartVorbei) return res.json({ aktiv: false });
+      const { username, password, ausUmgebung } = config.bootstrapAdmin;
+      const user = await store.getUserByUsername(username.toLowerCase());
+      if (!user || !Number(user.must_change_password)) {
+        if (user) erststartVorbei = true;
+        return res.json({ aktiv: false });
+      }
+      if (ausUmgebung) return res.json({ aktiv: true, benutzer: user.username, ausUmgebung: true });
+      if (!auth.verifyPassword(password, user.password_hash)) {
+        erststartVorbei = true;
+        return res.json({ aktiv: false });
+      }
+      return res.json({ aktiv: true, benutzer: user.username, passwort: password });
+    } catch (err) {
+      next(err);
+    }
+  });
 
   router.get('/me', (req, res) => {
     res.json({ user: publicUser(req.user) });

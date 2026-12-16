@@ -124,8 +124,9 @@ HMAC-signierte HttpOnly-Cookies.
 Alle Zugangsdaten stehen ausschliesslich in der `.env` (nicht in den
 Compose-Dateien, nicht im Quellcode). Vorlage: `.env.example`.
 
-Beim Erststart wird aus `ADMIN_USER` / `ADMIN_PASSWORD` ein Administrator
-angelegt; das Passwort muss bei der ersten Anmeldung geaendert werden.
+Beim Erststart wird ein Administrator angelegt: Standard **`admin` / `admin`**
+(bzw. `ADMIN_USER` / `ADMIN_PASSWORD`, falls gesetzt); das Passwort muss bei der
+ersten Anmeldung geaendert werden. Die Anmeldeseite zeigt den Standard-Zugang an, solange er gilt.
 
 Neue Variablen fuer das Session-Verhalten (siehe oben): `SESSION_DAYS_LOCAL`,
 `SESSION_DAYS_REMOTE`, `LOCAL_NETWORKS`, `TRUSTED_PROXIES` - alle optional,
@@ -187,7 +188,7 @@ Vorbereitung fuer eine spaetere Veroeffentlichung als Container-Image (Stand 202
 
 **Externe MariaDB (Vertrag laut Code, `server/config.js`, `server/store/mysql.js`):** Die MariaDB-/MySQL-Datenbank ist extern; die Compose-Dateien bringen keine mit. Variablen: `DB_HOST` (ohne Wert `127.0.0.1`), `DB_PORT` (`3306`), `DB_USER` (kein Standard), `DB_PASSWORD` (kein Standard), `DB_NAME` (Standard `homelab_dashboard_db`), `STORAGE` (`auto` | `mysql` | `file`). Beim Start fuehrt die Anwendung `CREATE DATABASE IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS` (`users`, `bookmarks`, `settings`) und die Schema-Migrationen aus; eine fehlgeschlagene Migration bricht den Start ab. Ob `CREATE DATABASE IF NOT EXISTS` fuer einen Benutzer ohne CREATE-Recht auf eine bereits vorhandene Datenbank scheitert, ist nicht geprueft. Ist die Datenbank nicht erreichbar, nutzt `STORAGE=auto` unveraendert den Datei-Storage. Geheimnisse (`DB_PASSWORD`, `SESSION_SECRET`, `ADMIN_PASSWORD`) nur in der `.env` bzw. als Umgebungsvariablen, nie im Image.
 
-**Erst-Administrator:** Ohne `ADMIN_PASSWORD` legt die Anwendung `admin` mit dem Passwort `admin` an (Passwortwechsel beim ersten Login erzwungen); `ADMIN_PASSWORD` daher vor dem ersten Start setzen.
+**Erst-Administrator:** Standard-Zugang ist **Benutzer `admin`, Passwort `admin`** (gilt, wenn `ADMIN_PASSWORD` leer ist). Die Anmeldeseite zeigt diesen Zugang an, solange das Startpasswort gilt, und das Containerlog nennt ihn beim Erststart. Nach der ersten Anmeldung muss das Passwort geaendert werden; danach verschwindet der Hinweis. Ein eigenes `ADMIN_PASSWORD` wird nie angezeigt oder protokolliert.
 
 **Update, Backup, Restore, Rueckrollen:** Update = neues Image-Tag bzw. neu bauen; `.env`, `data/` und die Datenbank bleiben unberuehrt, Migrationen laufen beim Start. Backup = Datenbank mit dem eigenen Werkzeug (z. B. `mariadb-dump`) und `data/` bei gestopptem Container kopieren. Restore = beides zurueckspielen, Container starten. Rueckrollen auf eine aeltere Version nach einer Migration ist **nicht zugesichert**; vorher sichern.
 
