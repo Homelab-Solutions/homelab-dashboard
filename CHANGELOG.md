@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.5 - 2026-12-16
+
+- Image-Bau: Basis-Image kommt aus dem Spiegel mirror.gcr.io, weil die Anmeldung bei Docker Hub auf GitHub scheiterte.
+
 ## 1.3.4 – 2026-12-16
 - Erste Anmeldung sofort erkennbar: Standard-Zugang **admin / admin** (ohne `ADMIN_PASSWORD`). Die Anmeldeseite zeigt ihn an und fuellt den Benutzernamen vor, solange das Startpasswort gilt; danach verschwindet der Hinweis. Das Containerlog nennt Benutzer und Standardpasswort. Der Passwortwechsel nach der ersten Anmeldung bleibt Pflicht.
 - Ein gesetztes `ADMIN_PASSWORD` wird nie angezeigt oder protokolliert.

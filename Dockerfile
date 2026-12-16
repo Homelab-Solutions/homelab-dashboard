@@ -1,7 +1,7 @@
 # Eigenstaendiges Image fuer den Dauerbetrieb (z.B. unRaid).
 # Enthaelt keine Zugangsdaten - diese kommen zur Laufzeit aus Umgebungsvariablen (.env bzw. Template-Variablen).
 # Build-Kontext: .dockerignore (Positivliste: nur package*.json, server, public).
-FROM node:22-alpine
+FROM mirror.gcr.io/library/node:22-alpine
 
 # Vorgesehenes Ziel (Konto aus den AppFactory-Einstellungen, Repository-Name = Projekt-Slug); bei anderem Ziel anpassen.
 LABEL org.opencontainers.image.source="https://github.com/homelab-solutions/homelab-dashboard"
