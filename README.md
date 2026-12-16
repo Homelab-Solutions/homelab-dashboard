@@ -313,3 +313,7 @@ Siehe die Datei `LICENSE` im Projekt.
 ## English summary
 
 Homelab Dashboard is a start page for your home network: bookmarks as tiles with search and tags, multi-user login, light/dark design, MariaDB or file storage. Runs as a Docker container (`docker-compose.unraid.yml`, port 3002).
+
+## Support
+
+E-Mail: info@mildenberger.ms

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.6 - 2026-12-16
+
+- Support-Adresse info@mildenberger.ms in der README ergänzt.
+
 ## 1.3.5 - 2026-12-16
 
 - Image-Bau: Basis-Image kommt aus dem Spiegel mirror.gcr.io, weil die Anmeldung bei Docker Hub auf GitHub scheiterte.
