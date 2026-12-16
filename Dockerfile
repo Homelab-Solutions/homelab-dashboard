@@ -10,22 +10,24 @@ WORKDIR /app
 
 # Reproduzierbar: Lockfile ist Pflicht (npm ci), nur Laufzeit-Abhaengigkeiten
 COPY package.json package-lock.json ./
-RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+RUN apk add --no-cache su-exec && npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 # Anwendungscode
 COPY server ./server
 COPY public ./public
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 ENV NODE_ENV=production \
     PORT=3002 \
     HOST=0.0.0.0 \
-    DATA_DIR=/app/data
+    DATA_DIR=/app/data \
+    PUID=99 \
+    PGID=100
 
 # Die Anwendung schreibt ausschliesslich unter DATA_DIR (Datei-Storage dashboard.json, Session-Secret, temporaere Dateien dort).
-# Nicht-Root: der Datenordner gehoert dem Benutzer "node" (uid 1000). Ein eingehaengtes Host-Verzeichnis (./data) muss ihm gehoeren,
-# siehe README "Betrieb als Container".
-RUN mkdir -p /app/data && chown -R node:node /app/data
-USER node
+# Der Container startet als root, das Entrypoint-Skript uebergibt DATA_DIR an PUID:PGID (Standard 99:100 = Unraid nobody:users)
+# und startet die Anwendung dann mit diesen IDs (su-exec), nie als root. So funktioniert jedes eingehaengte Host-Verzeichnis.
+RUN mkdir -p /app/data
 VOLUME ["/app/data"]
 
 EXPOSE 3002
@@ -34,4 +36,5 @@ EXPOSE 3002
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3002)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
+ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["node", "server/index.js"]

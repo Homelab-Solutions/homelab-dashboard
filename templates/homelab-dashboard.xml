@@ -20,4 +20,6 @@
   <Icon>https://raw.githubusercontent.com/homelab-solutions/homelab-dashboard/main/homelab-dashboard-icon.png</Icon>
   <Config Name="WebUI-Port" Target="3002" Default="3002" Mode="tcp" Description="Port der Weboberflaeche" Type="Port" Display="always" Required="true" Mask="false">3002</Config>
   <Config Name="Daten" Target="/app/data" Default="/mnt/user/appdata/homelab-dashboard" Mode="rw" Description="Persistente Daten (Dateispeicher, Sitzungsschluessel)" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/homelab-dashboard</Config>
+  <Config Name="PUID" Target="PUID" Default="99" Mode="" Description="Benutzer-ID, der der Datenordner gehoert und mit der die Anwendung laeuft (Unraid: 99 = nobody)" Type="Variable" Display="advanced" Required="false" Mask="false">99</Config>
+  <Config Name="PGID" Target="PGID" Default="100" Mode="" Description="Gruppen-ID fuer den Datenordner (Unraid: 100 = users)" Type="Variable" Display="advanced" Required="false" Mask="false">100</Config>
 </Container>

@@ -2,6 +2,7 @@
 *
 !package.json
 !package-lock.json
+!docker-entrypoint.sh
 !server
 !public
 # Auch innerhalb der zugelassenen Ordner nie in das Image

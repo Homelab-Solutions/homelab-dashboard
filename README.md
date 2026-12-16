@@ -173,7 +173,7 @@ Vorbereitung fuer eine spaetere Veroeffentlichung als Container-Image (Stand 202
 
 | Datei | Rolle |
 |---|---|
-| `Dockerfile` | Image: `node:20-alpine`, `npm ci --omit=dev` (Lockfile), Benutzer `node` (uid 1000), `HEALTHCHECK`, Volume `/app/data` |
+| `Dockerfile` | Image: `node:22-alpine`, `npm ci --omit=dev` (Lockfile), Entrypoint mit `PUID`/`PGID` (Standard 99:100), `HEALTHCHECK`, Volume `/app/data` |
 | `.dockerignore` | Build-Kontext als Positivliste (nur `package*.json`, `server`, `public`); nie `.env*`, `data`, `*.sql`, `*.bak`, `node_modules`, Schluessel |
 | `.github/workflows/release-image.yml` | Release-Workflow (aus der AppFactory-Vorlage): startet **nur** beim Push eines Tags `vX.Y.Z` (muss zur `package.json`-Version passen), baut `linux/amd64` und pusht `ghcr.io/homelab-solutions/homelab-dashboard:<tag>` plus `latest`; Rechte `contents: read`, `packages: write` |
 | `docker-compose.unraid.yml` | Container-Fassung: baut aus dem `Dockerfile`, Port `3002`, `./data:/app/data`, `env_file: .env` |
@@ -183,7 +183,7 @@ Vorbereitung fuer eine spaetere Veroeffentlichung als Container-Image (Stand 202
 
 **Start, Port, Health:** Port `PORT` (Standard `3002`), `HOST=0.0.0.0`. Health: `GET /api/health` ohne Anmeldung, Antwort `ok`, `storage` (`mariadb` oder Datei), `version`, `uptime` - keine Zugangsdaten. Der Docker-`HEALTHCHECK` ruft genau diesen Endpunkt auf.
 
-**Persistenz:** Alle Schreibzugriffe der Anwendung liegen unter `DATA_DIR` (im Image `/app/data`): Datei-Storage `dashboard.json` (Fallback bzw. `STORAGE=file`), Session-Secret `session.secret` (nur wenn `SESSION_SECRET` fehlt oder kuerzer als 16 Zeichen ist). Das Image laeuft als Benutzer `node` (uid 1000): ein eingehaengtes Host-Verzeichnis muss ihm gehoeren (einmalig `chown -R 1000:1000 ./data`), sonst kann die Anwendung dort nicht schreiben. Ein bestehendes, root-eigenes `./data` wird von diesen Dateien **nicht** veraendert.
+**Persistenz:** Alle Schreibzugriffe der Anwendung liegen unter `DATA_DIR` (im Image `/app/data`): Datei-Storage `dashboard.json` (Fallback bzw. `STORAGE=file`), Session-Secret `session.secret` (nur wenn `SESSION_SECRET` fehlt oder kuerzer als 16 Zeichen ist). Der Container startet als root, uebergibt `DATA_DIR` an `PUID:PGID` (Standard `99:100` = Unraid `nobody:users`, per Umgebungsvariable aenderbar) und startet die Anwendung danach mit diesen IDs, nie als root. Ein eingehaengtes Host-Verzeichnis muss deshalb nicht vorher angepasst werden.
 
 **Externe MariaDB (Vertrag laut Code, `server/config.js`, `server/store/mysql.js`):** Die MariaDB-/MySQL-Datenbank ist extern; die Compose-Dateien bringen keine mit. Variablen: `DB_HOST` (ohne Wert `127.0.0.1`), `DB_PORT` (`3306`), `DB_USER` (kein Standard), `DB_PASSWORD` (kein Standard), `DB_NAME` (Standard `homelab_dashboard_db`), `STORAGE` (`auto` | `mysql` | `file`). Beim Start fuehrt die Anwendung `CREATE DATABASE IF NOT EXISTS`, `CREATE TABLE IF NOT EXISTS` (`users`, `bookmarks`, `settings`) und die Schema-Migrationen aus; eine fehlgeschlagene Migration bricht den Start ab. Ob `CREATE DATABASE IF NOT EXISTS` fuer einen Benutzer ohne CREATE-Recht auf eine bereits vorhandene Datenbank scheitert, ist nicht geprueft. Ist die Datenbank nicht erreichbar, nutzt `STORAGE=auto` unveraendert den Datei-Storage. Geheimnisse (`DB_PASSWORD`, `SESSION_SECRET`, `ADMIN_PASSWORD`) nur in der `.env` bzw. als Umgebungsvariablen, nie im Image.
 
