@@ -93,4 +93,8 @@ export const api = {
   downloadIcon: (url) => request('POST', '/api/icons/download', { url }),
 
   importBackup: (payload) => request('POST', '/api/backup/import', payload),
+
+  storageGet: () => request('GET', '/api/storage'),
+  storageTest: (data) => request('POST', '/api/storage/test', data),
+  storageSwitch: (data) => request('POST', '/api/storage/umstellen', data),
 };

@@ -190,6 +190,8 @@ Vorbereitung fuer eine spaetere Veroeffentlichung als Container-Image (Stand 202
 
 **Erst-Administrator:** Standard-Zugang ist **Benutzer `admin`, Passwort `admin`** (gilt, wenn `ADMIN_PASSWORD` leer ist). Die Anmeldeseite zeigt diesen Zugang an, solange das Startpasswort gilt, und das Containerlog nennt ihn beim Erststart. Nach der ersten Anmeldung muss das Passwort geaendert werden; danach verschwindet der Hinweis. Ein eigenes `ADMIN_PASSWORD` wird nie angezeigt oder protokolliert.
 
+**Datenspeicher umstellen (ab 1.4.0):** Administratoren können Datei- und MariaDB-Speicher über die API wechseln (`GET /api/storage`, `POST /api/storage/test`, `POST /api/storage/umstellen` mit `ziel`, Verbindungsdaten und `bestaetigt: true`). Die Anwendung kopiert den Bestand, vergleicht die Anzahl der Datensätze und speichert erst dann die Wahl in `data/storage.json` (Passwort verschlüsselt). Wirksam nach Neustart des Containers. Sind `STORAGE` oder `DB_*` gesetzt, ist die Umstellung gesperrt. `dashboard.json` bleibt als Sicherung liegen.
+
 **Update, Backup, Restore, Rueckrollen:** Update = neues Image-Tag bzw. neu bauen; `.env`, `data/` und die Datenbank bleiben unberuehrt, Migrationen laufen beim Start. Backup = Datenbank mit dem eigenen Werkzeug (z. B. `mariadb-dump`) und `data/` bei gestopptem Container kopieren. Restore = beides zurueckspielen, Container starten. Rueckrollen auf eine aeltere Version nach einer Migration ist **nicht zugesichert**; vorher sichern.
 
 ## Update auf unRaid

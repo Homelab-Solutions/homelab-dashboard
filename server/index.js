@@ -15,6 +15,7 @@ const settingsRoutes = require('./routes/settings');
 const userRoutes = require('./routes/users');
 const iconRoutes = require('./routes/icons');
 const backupRoutes = require('./routes/backup');
+const storageRoutes = require('./routes/storage');
 
 async function main() {
   const store = await initStore();
@@ -72,6 +73,7 @@ async function main() {
   app.use('/api/users', userRoutes.createRouter(store));
   app.use('/api/icons', iconRoutes.createRouter(store));
   app.use('/api/backup', backupRoutes.createRouter(store));
+  app.use('/api/storage', storageRoutes.createRouter(store));
 
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'Unbekannter API-Endpunkt' });

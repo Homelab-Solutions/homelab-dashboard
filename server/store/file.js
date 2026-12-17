@@ -10,8 +10,8 @@ const { runFileMigrations } = require('./migrations');
  * Datei-Storage als Ausfallsicherung, falls MariaDB nicht erreichbar ist.
  * Gleiche Schnittstelle wie der MariaDB-Store.
  */
-function createStore() {
-  const file = path.join(config.dataDir, 'dashboard.json');
+function createStore(dateiPfad) {
+  const file = dateiPfad || path.join(config.dataDir, 'dashboard.json');
   let db = {
     seq: { users: 0, bookmarks: 0 },
     users: [],

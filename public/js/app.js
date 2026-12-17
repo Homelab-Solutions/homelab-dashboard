@@ -12,8 +12,9 @@ import * as home from './views/home.js';
 import * as apps from './views/apps.js';
 import * as settings from './views/settings.js';
 import * as users from './views/users.js';
+import * as storage from './views/storage.js';
 
-const VIEWS = { home, apps, settings, users };
+const VIEWS = { home, apps, settings, users, storage };
 
 /** Reihenfolge der Schaltflaechen in der Toolbar. */
 const NAV = [
@@ -21,6 +22,7 @@ const NAV = [
   { view: 'apps', ico: 'apps', label: 'Anwendungen' },
   { view: 'users', ico: 'users', label: 'Benutzer' },
   { view: 'settings', ico: 'settings', label: 'Einstellungen' },
+  { view: 'storage', ico: 'settings', label: 'Datenspeicher', nurAdmin: true },
 ];
 
 function currentView() {
@@ -40,7 +42,7 @@ function renderToolbar() {
 
   host.innerHTML = `
     <div class="toolbar-brand" title="${esc(title)}">${icon('grid')}</div>
-    ${NAV.map(
+    ${NAV.filter((item) => !item.nurAdmin || state.user.role === 'admin').map(
       (item) => `
       <button class="tb-btn ${state.view === item.view ? 'active' : ''}"
               data-view="${item.view}" data-tip="${esc(item.label)}"

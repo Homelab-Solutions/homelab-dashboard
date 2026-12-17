@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const network = require('./network');
+const speicherwahl = require('./store/speicherwahl');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const { version: APP_VERSION } = require('../package.json');
@@ -73,17 +74,42 @@ function int(value, fallback) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+// Gespeicherte Speicherwahl (data/storage.json, Oberflaeche). Umgebungsvariablen
+// haben Vorrang; ist eine gesetzt, ist die Oberflaeche dafuer gesperrt.
+const gespeichert = speicherwahl.lese(DATA_DIR) || { mode: 'auto' };
+const SESSION_SECRET = resolveSessionSecret();
+const speicherUmgebung = Boolean(process.env.STORAGE);
+const dbUmgebung = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'].some(
+  (k) => process.env[k] !== undefined && process.env[k] !== ''
+);
+const gespeicherteDb = gespeichert.db || {};
 const storageMode = ['auto', 'mysql', 'file'].includes(
   (process.env.STORAGE || '').toLowerCase()
 )
   ? process.env.STORAGE.toLowerCase()
-  : 'auto';
+  : gespeichert.mode;
 
 // Tailscale (100.64.0.0/10) zaehlt bewusst als lokal.
 const DEFAULT_LOCAL_NETWORKS =
   '10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,127.0.0.0/8,::1';
 
 module.exports = {
+  // Fuer die Oberflaeche: was festgelegt ist (ohne Passwort)
+  speicherVorgabe: {
+    umgebung: { storage: speicherUmgebung, db: dbUmgebung },
+    gespeichert: {
+      mode: gespeichert.mode,
+      db: gespeicherteDb.host
+        ? {
+            host: gespeicherteDb.host,
+            port: gespeicherteDb.port,
+            user: gespeicherteDb.user,
+            database: gespeicherteDb.database,
+            passwortGesetzt: Boolean(gespeicherteDb.passwort),
+          }
+        : null,
+    },
+  },
   rootDir: ROOT_DIR,
   publicDir: path.join(ROOT_DIR, 'public'),
   dataDir: DATA_DIR,
@@ -95,15 +121,19 @@ module.exports = {
   db: {
     // Kein interner Standard-Host im Quellcode: DB_HOST kommt aus der Umgebung (.env); ohne Wert gilt localhost
     // (STORAGE=auto faellt bei fehlender Verbindung wie bisher auf den Datei-Storage zurueck).
-    host: process.env.DB_HOST || '127.0.0.1',
-    port: int(process.env.DB_PORT, 3306),
-    user: process.env.DB_USER || '',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'homelab_dashboard_db',
+    host: process.env.DB_HOST || gespeicherteDb.host || '127.0.0.1',
+    port: int(process.env.DB_PORT, gespeicherteDb.port || 3306),
+    user: process.env.DB_USER || gespeicherteDb.user || '',
+    password:
+      process.env.DB_PASSWORD ||
+      (gespeicherteDb.passwort
+        ? speicherwahl.entschluessle(gespeicherteDb.passwort, SESSION_SECRET)
+        : ''),
+    database: process.env.DB_NAME || gespeicherteDb.database || 'homelab_dashboard_db',
   },
   session: {
     cookieName: 'hd_session',
-    secret: resolveSessionSecret(),
+    secret: SESSION_SECRET,
     // Laufzeit wird beim Login anhand der Client-IP gewaehlt (lokal/remote).
     daysLocal: int(process.env.SESSION_DAYS_LOCAL, 3650),
     daysRemote: int(process.env.SESSION_DAYS_REMOTE, 90),

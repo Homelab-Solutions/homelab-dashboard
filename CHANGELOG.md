@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 - 2026-12-17
+
+- Neu: Datenspeicher kann im Dashboard von Datei auf MariaDB umgestellt werden (und zurück), per Verbindungsdaten. Die Verbindung wird vorher geprüft; der Datenbestand wird kopiert und die Anzahl der Datensätze verglichen, erst danach wird die Wahl gespeichert. `dashboard.json` bleibt als Sicherung erhalten.
+- Die Wahl liegt in `data/storage.json`; das Passwort ist darin verschlüsselt. Umgebungsvariablen (`STORAGE`, `DB_*`) haben Vorrang und sperren die Umstellung.
+- Wirksam nach einem Neustart des Containers.
+- Neu: Seite 'Datenspeicher' (nur Administrator) mit Verbindungsprüfung und Umstellung.
+- API (nur Administrator): `GET /api/storage`, `POST /api/storage/test`, `POST /api/storage/umstellen`.
+
 ## 1.3.6 - 2026-12-16
 
 - Support-Adresse info@mildenberger.ms in der README ergänzt.

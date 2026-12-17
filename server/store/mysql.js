@@ -74,27 +74,27 @@ function parseSettings(raw) {
   }
 }
 
-async function createStore() {
+async function createStore(dbCfg = config.db) {
   // Datenbank anlegen, falls sie noch nicht existiert
   const bootstrap = await mysql.createConnection({
-    host: config.db.host,
-    port: config.db.port,
-    user: config.db.user,
-    password: config.db.password,
+    host: dbCfg.host,
+    port: dbCfg.port,
+    user: dbCfg.user,
+    password: dbCfg.password,
     connectTimeout: 8000,
   });
   await bootstrap.query(
-    `CREATE DATABASE IF NOT EXISTS \`${config.db.database.replace(/`/g, '')}\`
+    `CREATE DATABASE IF NOT EXISTS \`${dbCfg.database.replace(/`/g, '')}\`
      CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`
   );
   await bootstrap.end();
 
   const pool = mysql.createPool({
-    host: config.db.host,
-    port: config.db.port,
-    user: config.db.user,
-    password: config.db.password,
-    database: config.db.database,
+    host: dbCfg.host,
+    port: dbCfg.port,
+    user: dbCfg.user,
+    password: dbCfg.password,
+    database: dbCfg.database,
     waitForConnections: true,
     connectionLimit: 8,
     queueLimit: 0,
@@ -120,7 +120,7 @@ async function createStore() {
 
   return {
     mode: 'mariadb',
-    describe: `MariaDB ${config.db.host}:${config.db.port}/${config.db.database}`,
+    describe: `MariaDB ${dbCfg.host}:${dbCfg.port}/${dbCfg.database}`,
 
     async close() {
       await pool.end();
