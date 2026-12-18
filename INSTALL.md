@@ -18,7 +18,9 @@ Es gibt zwei Wege. Der erste ist deutlich kürzer.
 - Docker Engine 24 oder neuer
 - Docker Compose v2 (`docker compose version`)
 
-Sonst nichts. Laufzeitumgebung und Datenbank bringt das Paket mit.
+Sonst nichts. Laufzeitumgebung bringt das Image mit. Eine Datenbank ist
+nicht noetig: ohne MariaDB speichert die Anwendung im Datei-Speicher (`./data`).
+Wer eine MariaDB im Stack haben will, nimmt `docker-compose.mariadb.yml`.
 
 ### Weg B - ohne Docker, direkt auf dem Server
 
@@ -81,13 +83,16 @@ Nutzdaten und Testdaten aus der Entwicklung sind **nicht** enthalten. Das ist Ab
 
 ### Bei Weg A (Docker)
 
-Nichts zu tun. Der Datenbank-Container spielt `datenbank.sql` beim **ersten**
-Start selbst ein (`/docker-entrypoint-initdb.d`). Wichtig: das passiert nur
-beim ersten Start mit leerem Volume. Soll später neu eingespielt werden:
+Mit `docker compose up -d --build` ist keine Datenbank nötig (Datei-Speicher).
+
+Mit `docker-compose.mariadb.yml` spielt der Datenbank-Container `datenbank.sql`
+beim **ersten** Start selbst ein (`/docker-entrypoint-initdb.d`). Das passiert
+nur beim ersten Start mit leerem Volume. Dafür in der `.env` `DB_HOST=db`,
+`DB_PASSWORD` und `DB_ROOT_PASSWORD` setzen. Soll später neu eingespielt werden:
 
 ```bash
-docker compose down -v      # ACHTUNG: löscht die Datenbank-Daten
-docker compose up -d --build
+docker compose -f docker-compose.mariadb.yml down -v   # ACHTUNG: löscht die Datenbank-Daten
+docker compose -f docker-compose.mariadb.yml up -d --build
 ```
 
 ### Bei Weg B (eigene Datenbank)
@@ -114,13 +119,13 @@ docker compose up -d --build
 
 Danach läuft die Anwendung auf **http://IHR-SERVER:3002**.
 
-Den Port auf dem Server ändern Sie über `APP_PORT` in der `.env` - der Port
-im Container bleibt davon unberührt.
+Den Port ändern Sie in der Zeile `ports:` der Compose-Datei (links der Port
+auf dem Server). In `docker-compose.mariadb.yml` geht das über `APP_PORT` in der `.env`.
 
 ```bash
-docker compose logs -f app     # mitlesen
-docker compose ps              # Zustand
-docker compose down            # anhalten
+docker compose logs -f homelab_dashboard_app   # mitlesen
+docker compose ps                              # Zustand
+docker compose down                            # anhalten
 ```
 
 ### Weg B - ohne Docker
@@ -156,13 +161,14 @@ Betrieb, der aus dem Internet erreichbar ist:
    ```
 
 2. **Den Anwendungsport nicht nach außen öffnen.** In der Firewall nur 80/443
-   freigeben, nicht 3002. Bei Weg A hilft dafür in der `docker-compose.yml`:
-   `- "127.0.0.1:${APP_PORT:-3002}:3002"`.
-3. **Den Datenbank-Port gar nicht veröffentlichen.** Das mitgelieferte
-   `docker-compose.yml` tut das bereits nicht - die Datenbank ist nur im
-   internen Compose-Netz erreichbar.
-4. **Sicherungen einrichten.** Für die Datenbank z. B.
-   `docker compose exec db mariadb-dump -u root -p<PASSWORT> <DB> > sicherung.sql`.
+   freigeben, nicht 3002. Bei Weg A hilft dafür in der `docker-compose.yml`
+   die Portzeile `- "127.0.0.1:3002:3002"`.
+3. **Den Datenbank-Port gar nicht veröffentlichen.** Die Variante
+   `docker-compose.mariadb.yml` veröffentlicht die Datenbank nicht - sie ist
+   nur im internen Compose-Netz erreichbar.
+4. **Sicherungen einrichten.** Mit MariaDB z. B.
+   `docker compose -f docker-compose.mariadb.yml exec db mariadb-dump -u root -p<PASSWORT> <DB> > sicherung.sql`;
+   ohne Datenbank genügt eine Kopie von `./data`.
 
 ---
 
@@ -174,9 +180,10 @@ Betrieb, der aus dem Internet erreichbar ist:
 | `EXPORT-HINWEISE.md` | was beim Packen bereinigt wurde, und was noch zu prüfen ist |
 | `.env.example` | Vorlage für Ihre `.env` - enthält keine echten Werte |
 | `datenbank.sql` | Tabellenstruktur und Stammdaten |
-| `docker-compose.yml` | eigenständige Fassung für Weg A |
+| `docker-compose.yml` | eigenständige Fassung für Weg A (Datei-Speicher, ohne Datenbank) |
+| `docker-compose.mariadb.yml` | optional: Weg A mit eigenem MariaDB-Dienst |
 | `Dockerfile` | aus dem Projekt übernommen |
-| `docker-compose.appfactory.yml` | Originalfassung, **nur zum Nachsehen** - nicht für einen fremden Server geeignet |
+| `docker-compose.appfactory.yml` | Entwicklungsfassung der AppFactory, **nur zum Nachsehen** - nicht für einen fremden Server geeignet |
 
 ---
 

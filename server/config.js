@@ -83,6 +83,17 @@ const dbUmgebung = ['DB_HOST', 'DB_PORT', 'DB_USER', 'DB_PASSWORD', 'DB_NAME'].s
   (k) => process.env[k] !== undefined && process.env[k] !== ''
 );
 const gespeicherteDb = gespeichert.db || {};
+// Entschluesselt das gespeicherte DB-Passwort. Schlaegt das fehl (z. B. geaendertes
+// SESSION_SECRET), startet der Dienst trotzdem; die Umstellung bleibt dann ohne Passwort.
+function sicheresPasswort(verschluesselt) {
+  if (!verschluesselt) return '';
+  try {
+    return speicherwahl.entschluessle(verschluesselt, SESSION_SECRET);
+  } catch (err) {
+    console.warn('[config] Gespeichertes DB-Passwort nicht lesbar (' + (err.code || 'ungueltig') + '); bitte neu eintragen.');
+    return '';
+  }
+}
 const storageMode = ['auto', 'mysql', 'file'].includes(
   (process.env.STORAGE || '').toLowerCase()
 )
@@ -126,9 +137,7 @@ module.exports = {
     user: process.env.DB_USER || gespeicherteDb.user || '',
     password:
       process.env.DB_PASSWORD ||
-      (gespeicherteDb.passwort
-        ? speicherwahl.entschluessle(gespeicherteDb.passwort, SESSION_SECRET)
-        : ''),
+      sicheresPasswort(gespeicherteDb.passwort),
     database: process.env.DB_NAME || gespeicherteDb.database || 'homelab_dashboard_db',
   },
   session: {

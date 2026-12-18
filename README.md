@@ -157,12 +157,16 @@ Die aktuelle Version stammt aus `package.json` und erscheint in
 
 ## Betrieb
 
-- `docker-compose.yml` – Betrieb im Projektordner (Node-Image mit Bind-Mount),
-  veroeffentlicht Port `3002`.
-- `docker-compose.unraid.yml` – eigenstaendige Vorlage fuer unRaid: baut ein
-  Image aus dem `Dockerfile` und ist von keinem Entwicklungsserver abhaengig.
+- `docker-compose.yml` – eigenstaendige Fassung: baut ein Image aus dem
+  `Dockerfile`, Port `3002`, Daten in `./data`, keine Datenbank noetig
+  (Datei-Speicher). Start: `docker compose up -d --build`.
+- `docker-compose.unraid.yml` – dieselbe Build-Variante als unRaid-Vorlage.
   Projektordner nach `/mnt/user/appdata/homelab_dashboard` kopieren,
   `.env` anlegen und diese Datei als `docker-compose.yml` des Stacks verwenden.
+- `docker-compose.mariadb.yml` – optional: zusaetzlich ein MariaDB-Dienst im
+  Stack (`datenbank.sql` wird beim ersten Start eingespielt). Start:
+  `docker compose -f docker-compose.mariadb.yml up -d --build`; in der `.env`
+  dann `DB_HOST=db` setzen.
 
 Die Anwendung lauscht auf `0.0.0.0:3002`; Statusabfrage unter `/api/health`.
 
@@ -177,9 +181,11 @@ Vorbereitung fuer eine spaetere Veroeffentlichung als Container-Image (Stand 202
 | `Dockerfile` | Image: `node:22-alpine`, `npm ci --omit=dev` (Lockfile), Entrypoint mit `PUID`/`PGID` (Standard 99:100), `HEALTHCHECK`, Volume `/app/data` |
 | `.dockerignore` | Build-Kontext als Positivliste (nur `package*.json`, `server`, `public`); nie `.env*`, `data`, `*.sql`, `*.bak`, `node_modules`, Schluessel |
 | `.github/workflows/release-image.yml` | Release-Workflow (aus der AppFactory-Vorlage): startet **nur** beim Push eines Tags `vX.Y.Z` (muss zur `package.json`-Version passen), baut `linux/amd64` und pusht `ghcr.io/homelab-solutions/homelab-dashboard:<tag>` plus `latest`; Rechte `contents: read`, `packages: write` |
-| `docker-compose.unraid.yml` | Container-Fassung: baut aus dem `Dockerfile`, Port `3002`, `./data:/app/data`, `env_file: .env` |
-| `docker-compose.yml` | Entwicklungs-/AppFactory-Fassung (Node-Image mit Bind-Mount, laeuft als root, wird von der AppFactory fuer den laufenden Betrieb genutzt); **nicht** fuer ein Release-Image gedacht |
-| `docker-compose.appfactory.yml`, `docker-compose.yml.bak` | Kopie bzw. alte Sicherung der Entwicklungsfassung; unveraendert, nicht loeschen |
+| `docker-compose.yml` | eigenstaendige Fassung: baut aus dem `Dockerfile`, Port `3002`, `./data:/app/data`, `env_file: .env`, ohne Datenbank-Dienst |
+| `docker-compose.unraid.yml` | gleiche Build-Variante als unRaid-Vorlage |
+| `docker-compose.mariadb.yml` | optional: Variante mit eigenem MariaDB-Dienst (`datenbank.sql` beim ersten Start) |
+| `docker-compose.appfactory.yml` | Entwicklungsfassung der AppFactory (Node-Image mit Bind-Mount, laeuft als root); **nicht** fuer ein Release-Image gedacht |
+| `docker-compose.yml.bak` | alte Sicherung der frueheren `docker-compose.yml` (MariaDB-Variante, identisch mit `docker-compose.mariadb.yml`); nicht loeschen |
 | `datenbank.sql` | Export-Dump (Struktur/Stammdaten); die Anwendung legt Schema und Migrationen beim Start selbst an, der Dump ist fuer den Betrieb nicht noetig; nie in Image oder Repository |
 
 **Start, Port, Health:** Port `PORT` (Standard `3002`), `HOST=0.0.0.0`. Health: `GET /api/health` ohne Anmeldung, Antwort `ok`, `storage` (`mariadb` oder Datei), `version`, `uptime` - keine Zugangsdaten. Der Docker-`HEALTHCHECK` ruft genau diesen Endpunkt auf.

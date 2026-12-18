@@ -2,6 +2,8 @@
 
 const express = require('express');
 const auth = require('./../auth');
+const zf = require('./../zweiFaktor');
+const QRCode = require('qrcode');
 const config = require('./../config');
 const { HttpError, normalizeUsername, checkPassword, str } = require('./../validate');
 
@@ -13,6 +15,8 @@ function publicUser(user) {
     displayName: user.display_name || user.username,
     role: user.role,
     mustChangePassword: Boolean(Number(user.must_change_password)),
+    totp: zf.aktiv(user.id),
+    require2fa: zf.erzwungen(),
   };
 }
 
@@ -74,12 +78,81 @@ function createRouter(store) {
       }
 
       auth.clearFailures(key);
+      if (zf.aktiv(user.id)) return res.json({ needs2fa: true, ticket: zf.ticket(user.id) });
       await store.touchLogin(user.id);
       auth.setSessionCookie(req, res, user, auth.sessionTtlForRequest(req));
       res.json({ user: publicUser(user) });
     } catch (err) {
       next(err);
     }
+  });
+
+  /** Zweiter Schritt der Anmeldung: Ticket aus dem Passwort-Schritt + Code oder Wiederherstellungscode. */
+  router.post('/login/2fa', async (req, res, next) => {
+    try {
+      const userId = zf.leseTicket(req.body && req.body.ticket);
+      if (userId === null) throw new HttpError(401, 'Die Anmeldung ist abgelaufen. Bitte erneut anmelden.');
+      const key = `${req.clientIp}|2fa|${userId}`;
+      const throttle = auth.loginThrottle(key);
+      if (throttle.blocked) throw new HttpError(429, `Zu viele Fehlversuche. Bitte in ${throttle.retryInSec} Sekunden erneut versuchen.`);
+      const user = await store.getUserById(userId);
+      if (!user || !zf.pruefe(userId, req.body && req.body.code)) {
+        auth.registerFailure(key);
+        throw new HttpError(401, 'Der Code stimmt nicht.');
+      }
+      auth.clearFailures(key);
+      await store.touchLogin(user.id);
+      auth.setSessionCookie(req, res, user, auth.sessionTtlForRequest(req));
+      res.json({ user: publicUser(user) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/2fa/start', auth.requireAuth, async (req, res, next) => {
+    try {
+      if (zf.aktiv(req.user.id)) throw new HttpError(409, '2FA ist schon aktiv.');
+      const geheimnis = zf.totp.neuesGeheimnis();
+      const qr = await QRCode.toDataURL(zf.totp.otpauthUri(geheimnis, req.user.username, 'Homelab Dashboard'), { margin: 1, width: 220 });
+      // Das Geheimnis wird signiert zurueckgegeben, nicht gespeichert (erst die Bestaetigung aktiviert es)
+      res.json({ geheimnis, qr, setup: zf.ticket(`s:${geheimnis}`) });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/2fa/activate', auth.requireAuth, (req, res, next) => {
+    try {
+      const geheimnis = String((req.body && req.body.geheimnis) || '');
+      const gueltig = zf.leseTicket(req.body && req.body.setup) === `s:${geheimnis}`;
+      if (!gueltig) throw new HttpError(400, 'Bitte die Einrichtung neu starten.');
+      const codes = zf.aktiviere(req.user.id, geheimnis, req.body.code);
+      if (!codes) throw new HttpError(400, 'Der Code stimmt nicht.');
+      res.json({ codes });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/2fa/disable', auth.requireAuth, (req, res, next) => {
+    try {
+      if (zf.erzwungen()) throw new HttpError(409, 'Der Administrator verlangt 2FA. Sie kann nicht ausgeschaltet werden.');
+      if (!zf.aktiv(req.user.id)) throw new HttpError(409, '2FA ist nicht aktiv.');
+      const pw = str(req.body && req.body.password, 200);
+      if (!auth.verifyPassword(pw, req.user.password_hash) || !zf.pruefe(req.user.id, req.body.code)) {
+        throw new HttpError(403, 'Passwort oder Code stimmt nicht.');
+      }
+      zf.ausschalten(req.user.id);
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /** Administrator: 2FA fuer alle verlangen oder nicht. */
+  router.put('/2fa/pflicht', auth.requireAdmin, (req, res) => {
+    zf.setzeErzwungen(!!(req.body && req.body.an));
+    res.json({ require2fa: zf.erzwungen() });
   });
 
   router.post('/logout', (req, res) => {

@@ -2,6 +2,7 @@
 
 const express = require('express');
 const auth = require('./../auth');
+const zf = require('./../zweiFaktor');
 const { HttpError, normalizeUsername, checkPassword, str } = require('./../validate');
 const { publicUser } = require('./auth');
 
@@ -19,6 +20,7 @@ function createRouter(store) {
           displayName: u.display_name || u.username,
           role: u.role,
           mustChangePassword: Boolean(Number(u.must_change_password)),
+          totp: zf.aktiv(u.id),
           createdAt: u.created_at,
           lastLogin: u.last_login,
           bookmarkCount: Number(u.bookmark_count) || 0,
@@ -92,6 +94,11 @@ function createRouter(store) {
     } catch (err) {
       next(err);
     }
+  });
+
+  router.post('/:id/2fa-reset', (req, res) => {
+    zf.ausschalten(Number(req.params.id));
+    res.json({ ok: true });
   });
 
   router.delete('/:id', async (req, res, next) => {

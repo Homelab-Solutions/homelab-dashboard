@@ -5,6 +5,7 @@ const express = require('express');
 
 const config = require('./config');
 const auth = require('./auth');
+const zf = require('./zweiFaktor');
 const network = require('./network');
 const { initStore } = require('./store');
 const { HttpError } = require('./validate');
@@ -64,6 +65,10 @@ async function main() {
         error: 'Bitte zuerst ein neues Passwort setzen.',
         code: 'PASSWORD_CHANGE_REQUIRED',
       });
+    }
+    // Verlangt der Administrator 2FA, bleibt bis zur Einrichtung nur das Notwendigste erreichbar
+    if (req.user && zf.erzwungen() && !zf.aktiv(req.user.id)) {
+      return res.status(428).json({ error: 'Der Administrator verlangt 2FA. Bitte zuerst 2FA einrichten.', code: 'TFA_REQUIRED' });
     }
     next();
   });

@@ -118,6 +118,11 @@ export function render(container) {
       </div>
     </div>
 
+    <div class="card">
+      <h2>Zwei-Faktor-Anmeldung (2FA)</h2>
+      <div id="tfaBox"></div>
+    </div>
+
     ${
       isAdmin
         ? `
@@ -192,6 +197,7 @@ export function render(container) {
                     <button class="btn btn-sm" data-act="role">${
                       user.role === 'admin' ? 'Zu Benutzer' : 'Zu Admin'
                     }</button>
+                    ${user.totp ? '<button class="btn btn-sm" data-act="tfareset" title="2FA zuruecksetzen">2FA aus</button>' : ''}
                     <button class="btn btn-sm btn-icon" data-act="password" title="Passwort setzen">${icon(
                       'key'
                     )}</button>
@@ -251,6 +257,8 @@ function wire(container) {
       toast(err.message, 'error');
     }
   });
+
+  zeigeTfa(container);
 
   bind('#logoutAll', 'click', async () => {
     const ok = await confirmDialog({
@@ -315,6 +323,20 @@ function wire(container) {
           rerender();
         }
 
+        if (button.dataset.act === 'tfareset') {
+          const ok = await confirmDialog({
+            title: '2FA zuruecksetzen',
+            message: `2FA von "${user.username}" ausschalten? Der Benutzer kann sie danach neu einrichten.`,
+            confirmText: 'Zuruecksetzen',
+            danger: true,
+          });
+          if (!ok) return;
+          await api.tfaReset(id);
+          await load();
+          toast('2FA zurueckgesetzt.', 'success');
+          rerender();
+        }
+
         if (button.dataset.act === 'password') {
           const result = await passwordDialog(user.username);
           if (!result) return;
@@ -350,4 +372,95 @@ export function needsLoad() {
 
 export function invalidate() {
   loaded = false;
+}
+
+/** Karte "Zwei-Faktor-Anmeldung": einrichten, ausschalten, (Admin) fuer alle verlangen. */
+function zeigeTfa(container) {
+  const box = container.querySelector('#tfaBox');
+  if (!box) return;
+  const aktiv = state.user.totp;
+  const pflicht = state.user.require2fa;
+  const admin = state.user.role === 'admin';
+  box.innerHTML = `
+    <p>${
+      aktiv
+        ? '2FA ist <b>aktiv</b>. Nach dem Passwort wird ein Code aus der Authenticator-App verlangt.'
+        : '2FA schuetzt das Konto zusaetzlich zum Passwort. Dafuer wird eine Authenticator-App benoetigt.'
+    }</p>
+    <div id="tfaArea"></div>
+    ${
+      admin
+        ? `<label class="switch" style="margin-top:12px">
+             <input type="checkbox" id="tfaPflicht" ${pflicht ? 'checked' : ''}>
+             <span>2FA fuer alle Benutzer verlangen</span>
+           </label>`
+        : ''
+    }`;
+  const area = box.querySelector('#tfaArea');
+
+  const bindPflicht = box.querySelector('#tfaPflicht');
+  if (bindPflicht) {
+    bindPflicht.addEventListener('change', async () => {
+      try {
+        await api.tfaRequire(bindPflicht.checked);
+        await loadSession();
+        toast(bindPflicht.checked ? '2FA wird verlangt.' : '2FA ist freiwillig.', 'success');
+      } catch (err) {
+        bindPflicht.checked = !bindPflicht.checked;
+        toast(err.message, 'error');
+      }
+    });
+  }
+
+  if (aktiv) {
+    if (pflicht) {
+      area.innerHTML = '<small class="hint">Der Administrator verlangt 2FA, sie kann nicht ausgeschaltet werden.</small>';
+      return;
+    }
+    area.innerHTML = `
+      <div class="field"><label for="tfaPw">Passwort</label><input type="password" id="tfaPw" autocomplete="current-password"></div>
+      <div class="field"><label for="tfaOff">Code (oder Wiederherstellungscode)</label><input type="text" id="tfaOff" autocomplete="one-time-code"></div>
+      <button class="btn" id="tfaDisable">2FA ausschalten</button>`;
+    area.querySelector('#tfaDisable').addEventListener('click', async () => {
+      try {
+        await api.tfaDisable(area.querySelector('#tfaPw').value, area.querySelector('#tfaOff').value.trim());
+        await loadSession();
+        toast('2FA ausgeschaltet.', 'success');
+        rerender();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+    return;
+  }
+
+  area.innerHTML = '<button class="btn btn-primary" id="tfaStart">2FA einrichten</button>';
+  area.querySelector('#tfaStart').addEventListener('click', async () => {
+    try {
+      const r = await api.tfaStart();
+      area.innerHTML = `
+        <p>1. Authenticator-App oeffnen (z. B. Aegis, Google oder Microsoft Authenticator) und scannen:</p>
+        <p><img alt="QR-Code fuer die Authenticator-App" width="220" height="220" id="tfaQr"></p>
+        <p>Oder den Schluessel eintragen: <code>${esc(r.geheimnis)}</code></p>
+        <div class="field"><label for="tfaCode">2. Den 6-stelligen Code aus der App eingeben</label>
+          <input type="text" id="tfaCode" autocomplete="one-time-code" inputmode="numeric"></div>
+        <button class="btn btn-primary" id="tfaOk">Bestaetigen und aktivieren</button>`;
+      area.querySelector('#tfaQr').src = r.qr;
+      area.querySelector('#tfaOk').addEventListener('click', async () => {
+        try {
+          const res = await api.tfaActivate(r.geheimnis, r.setup, area.querySelector('#tfaCode').value.trim());
+          await loadSession();
+          area.innerHTML = `<p class="notice notice-warn"><b>Wiederherstellungscodes</b>: Jeder Code gilt einmal. Jetzt notieren, sie werden nicht noch einmal angezeigt.</p>
+            <pre id="tfaCodes"></pre>
+            <button class="btn" id="tfaFertig">Fertig</button>`;
+          area.querySelector('#tfaCodes').textContent = res.codes.join('\n');
+          area.querySelector('#tfaFertig').addEventListener('click', () => rerender());
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  });
 }

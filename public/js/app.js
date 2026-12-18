@@ -260,6 +260,14 @@ async function boot() {
     return;
   }
 
+  // Verlangt der Administrator 2FA und ist sie noch nicht eingerichtet: direkt zur Einrichtung
+  if (state.user.require2fa && !state.user.totp) {
+    window.location.hash = '#/users';
+    toast('Der Administrator verlangt 2FA. Bitte jetzt einrichten.', 'info', 8000);
+    await render();
+    return;
+  }
+
   try {
     await loadData();
   } catch (err) {

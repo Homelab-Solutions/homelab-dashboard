@@ -67,6 +67,13 @@ export const api = {
   logoutAll: () => request('POST', '/api/auth/logout-all'),
   changePassword: (currentPassword, newPassword) =>
     request('POST', '/api/auth/password', { currentPassword, newPassword }),
+  login2fa: (ticket, code) => request('POST', '/api/auth/login/2fa', { ticket, code }),
+  tfaStart: () => request('POST', '/api/auth/2fa/start'),
+  tfaActivate: (geheimnis, setup, code) =>
+    request('POST', '/api/auth/2fa/activate', { geheimnis, setup, code }),
+  tfaDisable: (password, code) => request('POST', '/api/auth/2fa/disable', { password, code }),
+  tfaRequire: (an) => request('PUT', '/api/auth/2fa/pflicht', { an }),
+  tfaReset: (id) => request('POST', `/api/users/${id}/2fa-reset`),
   updateProfile: (displayName) => request('POST', '/api/auth/profile', { displayName }),
 
   listBookmarks: () => request('GET', '/api/bookmarks'),

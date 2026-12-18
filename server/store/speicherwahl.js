@@ -34,7 +34,8 @@ function entschluessle(obj, secret) {
   const decipher = crypto.createDecipheriv(
     'aes-256-gcm',
     schluessel(secret),
-    Buffer.from(obj.iv, 'base64')
+    Buffer.from(obj.iv, 'base64'),
+    { authTagLength: 16 }
   );
   decipher.setAuthTag(Buffer.from(obj.tag, 'base64'));
   return Buffer.concat([

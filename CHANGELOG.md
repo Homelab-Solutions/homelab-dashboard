@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1 - 2026-12-18
+
+- Sicherheit: `qs` auf 6.17.2 angehoben (bekannte Schwachstelle GHSA-6pq8-jhm2-2vcw in der von Express 4 mitgelieferten Version 6.16.0) per `overrides`.
+- Basis-Image im Dockerfile auf Node 26 (LTS) umgestellt (vorher Node 22); der Container startet mit dem neuen Image und meldet Version 1.5.1 auf `/api/health`.
+
+## 1.5.0 - 2026-12-18
+
+- Neu: Zwei-Faktor-Anmeldung (2FA) mit Authenticator-App (TOTP), QR-Code und einmaligen Wiederherstellungscodes; der Administrator kann 2FA für alle verlangen und bei einzelnen Benutzern zurücksetzen.
+- „Passwort vergessen?“ auf der Anmeldeseite mit Anleitung; Notfall-Werkzeug im Container (`node server/passwort-zuruecksetzen.js`).
+- Sicherheit: veraltete Abhängigkeiten aktualisiert, AES-GCM-Entschlüsselung mit fester Tag-Länge.
+
 ## 1.4.0 - 2026-12-17
 
 - Neu: Datenspeicher kann im Dashboard von Datei auf MariaDB umgestellt werden (und zurück), per Verbindungsdaten. Die Verbindung wird vorher geprüft; der Datenbestand wird kopiert und die Anzahl der Datensätze verglichen, erst danach wird die Wahl gespeichert. `dashboard.json` bleibt als Sicherung erhalten.

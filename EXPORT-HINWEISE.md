@@ -23,7 +23,7 @@ Konkret ausgelassen wurden:
 
 Vorlage `.env.example`: aus `.env` erzeugt, 13 Schlüssel. Die Werte sind Platzhalter - **kein einziger echter Wert ist enthalten**.
 
-`docker-compose.yml`: durch eine eigenständige Fassung ersetzt (generische Dienstnamen, eigene Datenbank, `build: .` statt Bind-Mount). Die Originalfassung liegt als `docker-compose.appfactory.yml` daneben.
+`docker-compose.yml`: eigenständige Fassung (`build: .` statt Bind-Mount, ohne Datenbank-Dienst, Datei-Speicher). Die MariaDB-Variante liegt als `docker-compose.mariadb.yml` daneben, die Entwicklungsfassung als `docker-compose.appfactory.yml`.
 
 ## Sicherheitsprüfung
 

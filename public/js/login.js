@@ -50,6 +50,7 @@ fetch('/api/auth/erststart', { credentials: 'same-origin' })
   .catch(() => {});
 
 form.addEventListener('submit', async (event) => {
+  if (form.onsubmit) return;
   event.preventDefault();
   clearError();
 
@@ -63,7 +64,11 @@ form.addEventListener('submit', async (event) => {
   button.disabled = true;
   button.textContent = 'Anmelden ...';
   try {
-    await api.login(name, secret);
+    const res = await api.login(name, secret);
+    if (res.needs2fa) {
+      await zweiterSchritt(res.ticket);
+      return;
+    }
     // Ein erzwungener Passwortwechsel wird im Dashboard abgefragt.
     window.location.replace('/');
   } catch (err) {
@@ -75,3 +80,47 @@ form.addEventListener('submit', async (event) => {
     button.textContent = 'Anmelden';
   }
 });
+
+/** Zweiter Schritt: Code aus der Authenticator-App (oder Wiederherstellungscode). */
+function zweiterSchritt(ticket) {
+  form.replaceChildren();
+  const titel = document.createElement('h2');
+  titel.textContent = 'Zweiter Faktor';
+  const feld = document.createElement('div');
+  feld.className = 'field';
+  const label = document.createElement('label');
+  label.htmlFor = 'code2fa';
+  label.textContent = 'Code aus der Authenticator-App (oder Wiederherstellungscode)';
+  const eingabe = document.createElement('input');
+  eingabe.type = 'text';
+  eingabe.id = 'code2fa';
+  eingabe.autocomplete = 'one-time-code';
+  eingabe.inputMode = 'numeric';
+  eingabe.required = true;
+  feld.append(label, eingabe);
+  const knopf = document.createElement('button');
+  knopf.className = 'btn btn-primary';
+  knopf.type = 'submit';
+  knopf.style.width = '100%';
+  knopf.textContent = 'Anmelden';
+  form.append(titel, errorBox, feld, knopf);
+  clearError();
+  eingabe.focus();
+  return new Promise(() => {
+    form.onsubmit = async (event) => {
+      event.preventDefault();
+      clearError();
+      knopf.disabled = true;
+      try {
+        await api.login2fa(ticket, eingabe.value.trim());
+        window.location.replace('/');
+      } catch (err) {
+        showError(err.message);
+        eingabe.value = '';
+        eingabe.focus();
+      } finally {
+        knopf.disabled = false;
+      }
+    };
+  });
+}
