@@ -63,6 +63,21 @@ function aktiviere(userId, geheimnis, code) {
   return r.klar;
 }
 
+/** Ersetzt die Wiederherstellungscodes; liefert die neuen Codes im Klartext (nur einmal). */
+function neueCodes(userId) {
+  const u = lade().users[userId];
+  if (!u) return null;
+  const r = totp.neueWiederherstellungscodes();
+  u.recovery = r.hashes;
+  speichere();
+  return r.klar;
+}
+
+const restCodes = (userId) => {
+  const u = lade().users[userId];
+  return u ? (u.recovery || []).length : 0;
+};
+
 function ausschalten(userId) { lade(); delete daten.users[userId]; speichere(); }
 
 // Ticket zwischen Passwort- und Code-Schritt (5 min, signiert)
@@ -79,4 +94,4 @@ function leseTicket(t) {
   try { const d = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')); return d.e > Date.now() ? d.u : null; } catch { return null; }
 }
 
-module.exports = { totp, aktiv, erzwungen, setzeErzwungen, pruefe, aktiviere, ausschalten, ticket, leseTicket };
+module.exports = { totp, neueCodes, restCodes, aktiv, erzwungen, setzeErzwungen, pruefe, aktiviere, ausschalten, ticket, leseTicket };

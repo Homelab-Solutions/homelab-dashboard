@@ -2,6 +2,7 @@
 
 const path = require('path');
 const express = require('express');
+const compression = require('compression');
 
 const config = require('./config');
 const auth = require('./auth');
@@ -26,13 +27,32 @@ async function main() {
   // Anfragen von TRUSTED_PROXIES ausgewertet (siehe server/network.js).
   app.disable('x-powered-by');
 
+  // gzip fuer Seiten, Skripte, Stile und JSON (Bilder sind schon komprimiert)
+  app.use(compression({ threshold: 1024 }));
+
   app.use(express.json({ limit: config.limits.jsonBody }));
 
-  // Grundlegende Schutz-Header (Dashboard laeuft im lokalen Netz)
+  // Schutz-Header. Bilder duerfen von beliebigen http(s)-Adressen kommen
+  // (Icons/Hintergruende der Lesezeichen), Skripte nur vom eigenen Server.
+  const CSP = [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: http: https:",
+    "connect-src 'self'",
+    "font-src 'self' data:",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'self'",
+  ].join('; ');
   app.use((_req, res, next) => {
+    res.setHeader('Content-Security-Policy', CSP);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
     next();
   });
 
@@ -51,6 +71,12 @@ async function main() {
       version: config.version,
       uptime: Math.round(process.uptime()),
     });
+  });
+
+  // API-Antworten enthalten Kontodaten: nie zwischenspeichern
+  app.use('/api', (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
   });
 
   app.use('/api/auth', authRoutes.createRouter(store));

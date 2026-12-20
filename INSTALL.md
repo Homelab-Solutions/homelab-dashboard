@@ -45,15 +45,12 @@ cd homelab_dashboard
 cp .env.example .env
 ```
 
-Dann `.env` öffnen und ausfüllen. **Zwingend selbst zu setzen:**
+Dann `.env` öffnen. Ohne Datenbank-Angaben läuft die App mit dem Datei-Speicher
+(nichts weiter zu tun). Für MariaDB die auskommentierten Zeilen aktivieren:
 
 | Schlüssel | Was dort hinein muss |
 |---|---|
-| `DB_HOST` | Zugangsdaten **Ihrer** Datenbank. Bei Weg A: `DB_HOST=db`, den Rest frei wählen. |
-| `DB_PORT` | Zugangsdaten **Ihrer** Datenbank. Bei Weg A: `DB_HOST=db`, den Rest frei wählen. |
-| `DB_USER` | Zugangsdaten **Ihrer** Datenbank. Bei Weg A: `DB_HOST=db`, den Rest frei wählen. |
-| `DB_PASSWORD` | Zugangsdaten **Ihrer** Datenbank. Bei Weg A: `DB_HOST=db`, den Rest frei wählen. |
-| `DB_NAME` | Zugangsdaten **Ihrer** Datenbank. Bei Weg A: `DB_HOST=db`, den Rest frei wählen. |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Zugangsdaten **Ihrer** Datenbank. Bei Weg A: `DB_HOST=db`, den Rest frei wählen. |
 | `DB_ROOT_PASSWORD` | Nur bei Weg A: Root-Passwort des mitgelieferten Datenbank-Containers. Frei wählen. |
 
 **Geheimnisse - bitte neu erzeugen, nicht erraten:**
@@ -68,9 +65,7 @@ Ein brauchbares Zufallsgeheimnis erzeugt zum Beispiel:
 openssl rand -base64 32
 ```
 
-**Ihre eigene Adresse bzw. Domain:**
-
-- `HOST`
+`HOST` bleibt im Container `0.0.0.0`.
 
 ---
 
@@ -177,7 +172,6 @@ Betrieb, der aus dem Internet erreichbar ist:
 | Datei | Bedeutung |
 |---|---|
 | `INSTALL.md` | diese Anleitung |
-| `EXPORT-HINWEISE.md` | was beim Packen bereinigt wurde, und was noch zu prüfen ist |
 | `.env.example` | Vorlage für Ihre `.env` - enthält keine echten Werte |
 | `datenbank.sql` | Tabellenstruktur und Stammdaten |
 | `docker-compose.yml` | eigenständige Fassung für Weg A (Datei-Speicher, ohne Datenbank) |

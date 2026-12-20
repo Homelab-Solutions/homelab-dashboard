@@ -10,7 +10,7 @@ import {
   readFileAsText,
   toast,
 } from '../util.js';
-import { loadBookmarks, loadSettings, patchSettings, rerender, state } from '../state.js';
+import { THEMEN, loadBookmarks, loadSettings, patchSettings, rerender, state } from '../state.js';
 import { applyDialogResult, categoriesOf, categoryDialog } from '../categories.js';
 
 function categoriesCard(s) {
@@ -94,15 +94,15 @@ export function render(container) {
       <div class="card">
         <h2>Design</h2>
         <div class="field">
-          <label>Farbschema</label>
-          <div class="row">
-            <button class="btn ${
-              s.theme === 'light' ? 'btn-primary' : ''
-            }" data-theme="light">Hell</button>
-            <button class="btn ${
-              s.theme === 'dark' ? 'btn-primary' : ''
-            }" data-theme="dark">Dunkel</button>
+          <label>Design</label>
+          <div class="row theme-wahl" role="group" aria-label="Design">
+            ${THEMEN.map(
+              (t) => `<button class="btn theme-knopf ${s.theme === t.id ? 'btn-primary' : ''}"
+                 data-thema-wahl="${t.id}" aria-pressed="${s.theme === t.id}">
+                 <span class="theme-muster" data-muster="${t.id}" aria-hidden="true"></span>${esc(t.name)}</button>`
+            ).join('')}
           </div>
+          <small class="hint">„Automatisch“ folgt der Hell/Dunkel-Einstellung des Geräts.</small>
         </div>
         <div class="field">
           <label for="accent">Akzentfarbe</label>
@@ -348,9 +348,9 @@ function wire(container) {
     });
   });
 
-  container.querySelectorAll('[data-theme]').forEach((button) => {
+  container.querySelectorAll("[data-thema-wahl]").forEach((button) => {
     button.addEventListener('click', async () => {
-      await patchSettings({ theme: button.dataset.theme }, { immediate: true });
+      await patchSettings({ theme: button.dataset.themaWahl }, { immediate: true });
       rerender();
     });
   });

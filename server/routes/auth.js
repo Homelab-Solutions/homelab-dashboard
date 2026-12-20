@@ -16,6 +16,7 @@ function publicUser(user) {
     role: user.role,
     mustChangePassword: Boolean(Number(user.must_change_password)),
     totp: zf.aktiv(user.id),
+    tfaCodes: zf.restCodes(user.id),
     require2fa: zf.erzwungen(),
   };
 }
@@ -59,8 +60,9 @@ function createRouter(store) {
       const username = str(req.body && req.body.username, 32).toLowerCase();
       const password = str(req.body && req.body.password, 200);
       const key = `${req.clientIp}|${username}`;
+      const ipKey = `ip:${req.clientIp}`;
 
-      const throttle = auth.loginThrottle(key);
+      const throttle = auth.loginThrottle(ipKey).blocked ? auth.loginThrottle(ipKey) : auth.loginThrottle(key);
       if (throttle.blocked) {
         throw new HttpError(
           429,
@@ -74,6 +76,7 @@ function createRouter(store) {
       const user = await store.getUserByUsername(username);
       if (!user || !auth.verifyPassword(password, user.password_hash)) {
         auth.registerFailure(key);
+        auth.registerFailure(ipKey);
         throw new HttpError(401, 'Benutzername oder Passwort ist falsch.');
       }
 
@@ -138,12 +141,36 @@ function createRouter(store) {
     try {
       if (zf.erzwungen()) throw new HttpError(409, 'Der Administrator verlangt 2FA. Sie kann nicht ausgeschaltet werden.');
       if (!zf.aktiv(req.user.id)) throw new HttpError(409, '2FA ist nicht aktiv.');
+      const key = `${req.clientIp}|2fa-aus|${req.user.id}`;
+      const throttle = auth.loginThrottle(key);
+      if (throttle.blocked) throw new HttpError(429, `Zu viele Fehlversuche. Bitte in ${throttle.retryInSec} Sekunden erneut versuchen.`);
       const pw = str(req.body && req.body.password, 200);
       if (!auth.verifyPassword(pw, req.user.password_hash) || !zf.pruefe(req.user.id, req.body.code)) {
+        auth.registerFailure(key);
         throw new HttpError(403, 'Passwort oder Code stimmt nicht.');
       }
+      auth.clearFailures(key);
       zf.ausschalten(req.user.id);
       res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  /** Neue Wiederherstellungscodes (Passwort + aktueller Code); die alten werden ungueltig. */
+  router.post('/2fa/codes', auth.requireAuth, (req, res, next) => {
+    try {
+      if (!zf.aktiv(req.user.id)) throw new HttpError(409, '2FA ist nicht aktiv.');
+      const key = `${req.clientIp}|2fa-codes|${req.user.id}`;
+      const throttle = auth.loginThrottle(key);
+      if (throttle.blocked) throw new HttpError(429, `Zu viele Fehlversuche. Bitte in ${throttle.retryInSec} Sekunden erneut versuchen.`);
+      const pw = str(req.body && req.body.password, 200);
+      if (!auth.verifyPassword(pw, req.user.password_hash) || !zf.pruefe(req.user.id, req.body && req.body.code)) {
+        auth.registerFailure(key);
+        throw new HttpError(403, 'Passwort oder Code stimmt nicht.');
+      }
+      auth.clearFailures(key);
+      res.json({ codes: zf.neueCodes(req.user.id) });
     } catch (err) {
       next(err);
     }

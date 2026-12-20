@@ -2,7 +2,7 @@
 
 const express = require('express');
 const auth = require('./../auth');
-const { HttpError, normalizeSettings } = require('./../validate');
+const { HttpError, normalizeSettings, normalizeBackupUser, normalizeBackupBookmark } = require('./../validate');
 
 const EXPORT_VERSION = 1;
 
@@ -121,26 +121,37 @@ function createRouter(store) {
       if (!payload.users.some((u) => u.role === 'admin')) {
         throw new HttpError(400, 'Die Sicherung enthaelt keinen Administrator.');
       }
-      for (const user of payload.users) {
-        if (!user.username || !user.password_hash || !Number.isFinite(Number(user.id))) {
-          throw new HttpError(400, 'Mindestens ein Benutzereintrag ist unvollstaendig.');
-        }
+      const users = payload.users.slice(0, 1000).map(normalizeBackupUser);
+      const namen = new Set();
+      for (const u of users) {
+        if (namen.has(u.username)) throw new HttpError(400, `Benutzer "${u.username}" kommt doppelt vor.`);
+        namen.add(u.username);
       }
+      if (!users.some((u) => u.role === 'admin')) {
+        throw new HttpError(400, 'Die Sicherung enthaelt keinen Administrator.');
+      }
+      const userIds = new Set(users.map((u) => u.id));
+      const bookmarks = (Array.isArray(payload.bookmarks) ? payload.bookmarks : [])
+        .slice(0, 20000)
+        .map((b) => normalizeBackupBookmark(b, userIds))
+        .filter(Boolean);
 
       await store.replaceAll({
-        users: payload.users,
-        bookmarks: Array.isArray(payload.bookmarks) ? payload.bookmarks : [],
-        settings: (Array.isArray(payload.settings) ? payload.settings : []).map((s) => ({
-          user_id: Number(s.user_id),
-          data: normalizeSettings(typeof s.data === 'string' ? JSON.parse(s.data) : s.data),
-        })),
+        users,
+        bookmarks,
+        settings: (Array.isArray(payload.settings) ? payload.settings : [])
+          .filter((s) => userIds.has(Number(s.user_id)))
+          .map((s) => ({
+            user_id: Number(s.user_id),
+            data: normalizeSettings(typeof s.data === 'string' ? JSON.parse(s.data) : s.data),
+          })),
       });
 
       auth.clearSessionCookie(res);
       res.json({
         ok: true,
-        users: payload.users.length,
-        bookmarks: Array.isArray(payload.bookmarks) ? payload.bookmarks.length : 0,
+        users: users.length,
+        bookmarks: bookmarks.length,
         message:
           'Sicherung wiederhergestellt. Bitte neu anmelden - es gelten die Zugangsdaten aus der Sicherung.',
       });

@@ -43,14 +43,50 @@
   --surface-rgb: 255, 255, 255;
   --text: #0f1b2d;
   --text-soft: #33445c;
-  --muted: #5d7894;
+  --muted: #536b84;
   --border: rgba(15, 27, 45, 0.14);
   --border-strong: rgba(15, 27, 45, 0.28);
   --input-bg: rgba(15, 27, 45, 0.05);
-  --danger: #dc2626;
-  --success: #059669;
+  --danger: #c81e1e;
+  --success: #047857;
   --warn: #b45309;
   --shadow: 0 10px 30px rgba(15, 27, 45, 0.14);
+}
+
+/* Graphit: warmes, ruhiges Dunkelgrau (weniger Blau als "Dunkel") */
+[data-theme="graphit"] {
+  --bg: #121110;
+  --bg-2: #1b1917;
+  --frame-rgb: 28, 26, 24;
+  --surface-rgb: 41, 38, 35;
+  --text: #f0ebe4;
+  --text-soft: #d3cbc0;
+  --muted: #a89e92;
+  --border: rgba(255, 244, 230, 0.12);
+  --border-strong: rgba(255, 244, 230, 0.24);
+  --input-bg: rgba(255, 244, 230, 0.06);
+  --danger: #f28b82;
+  --success: #7fd1a0;
+  --warn: #f2c14e;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+/* Papier: helles, warmes Off-White statt kuehlem Grau */
+[data-theme="papier"] {
+  --bg: #efe9df;
+  --bg-2: #f8f4ec;
+  --frame-rgb: 253, 250, 244;
+  --surface-rgb: 255, 253, 248;
+  --text: #29241f;
+  --text-soft: #4a4139;
+  --muted: #6b5f53;
+  --border: rgba(41, 36, 31, 0.14);
+  --border-strong: rgba(41, 36, 31, 0.3);
+  --input-bg: rgba(41, 36, 31, 0.05);
+  --danger: #b42318;
+  --success: #2f6b3a;
+  --warn: #8a5a00;
+  --shadow: 0 10px 30px rgba(41, 36, 31, 0.12);
 }
 
 * {
@@ -90,7 +126,8 @@ body {
   background: rgba(3, 8, 16, var(--bg-dim));
 }
 
-[data-theme="light"] #bgLayer::after {
+[data-theme="light"] #bgLayer::after,
+[data-theme="papier"] #bgLayer::after {
   background: rgba(240, 244, 250, var(--bg-dim));
 }
 
@@ -1594,5 +1631,96 @@ table.data th {
   }
   .cat-tab {
     flex: none;
+  }
+}
+
+
+/* ------------------------- Nacht-Ueberarbeitung 1.6.0 ------------------------ */
+
+/* Sichtbarer Tastatur-Fokus in allen Designs */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Passwortfeld mit Auge-Symbol */
+.pw-huelle {
+  position: relative;
+  display: block;
+}
+.pw-huelle > input {
+  width: 100%;
+  padding-right: 48px;
+}
+.pw-auge {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+.pw-auge:hover {
+  color: var(--text);
+}
+
+/* Design-Auswahl mit kleiner Farbprobe */
+.theme-wahl {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.theme-knopf {
+  gap: 8px;
+}
+.theme-muster {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  flex: none;
+}
+.theme-muster[data-muster="auto"] { background: linear-gradient(90deg, #0a1018 50%, #f7f9fc 50%); }
+.theme-muster[data-muster="dark"] { background: #111a27; }
+.theme-muster[data-muster="light"] { background: #f7f9fc; }
+.theme-muster[data-muster="graphit"] { background: #1b1917; }
+.theme-muster[data-muster="papier"] { background: #f8f4ec; }
+
+.tfa-schluessel {
+  word-break: break-all;
+  letter-spacing: 0.04em;
+}
+.tfa-neu {
+  margin: 8px 0 12px;
+}
+.tfa-neu summary {
+  cursor: pointer;
+  min-height: 32px;
+}
+
+/* Keine Bewegung fuer Menschen, die das im System abgeschaltet haben */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Telefon: Reiter und "+" gut antippbar */
+@media (max-width: 720px) {
+  .cat-tab,
+  .cat-tabs-empty .cat-add {
+    min-height: 44px;
   }
 }

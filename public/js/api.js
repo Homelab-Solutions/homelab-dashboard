@@ -72,6 +72,7 @@ export const api = {
   tfaActivate: (geheimnis, setup, code) =>
     request('POST', '/api/auth/2fa/activate', { geheimnis, setup, code }),
   tfaDisable: (password, code) => request('POST', '/api/auth/2fa/disable', { password, code }),
+  tfaCodes: (password, code) => request('POST', '/api/auth/2fa/codes', { password, code }),
   tfaRequire: (an) => request('PUT', '/api/auth/2fa/pflicht', { an }),
   tfaReset: (id) => request('POST', `/api/users/${id}/2fa-reset`),
   updateProfile: (displayName) => request('POST', '/api/auth/profile', { displayName }),

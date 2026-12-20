@@ -61,10 +61,40 @@ export async function loadBookmarks() {
 
 /* --------------------------- Darstellung ------------------------------- */
 
+/* Designs: "auto" folgt dem Betriebssystem (hell/dunkel). Die Wahl wird zusaetzlich
+   im Browser gemerkt, damit Anmeldeseite und erster Bildaufbau sie schon kennen. */
+export const THEMEN = [
+  { id: 'auto', name: 'Automatisch' },
+  { id: 'dark', name: 'Dunkel' },
+  { id: 'light', name: 'Hell' },
+  { id: 'graphit', name: 'Graphit' },
+  { id: 'papier', name: 'Papier' },
+];
+const hellAbfrage = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+let aktuelleWahl = 'dark';
+function loeseThema(wahl) {
+  if (wahl === 'auto') return hellAbfrage && hellAbfrage.matches ? 'light' : 'dark';
+  return THEMEN.some((t) => t.id === wahl) ? wahl : 'dark';
+}
+function setzeThema(wahl) {
+  aktuelleWahl = THEMEN.some((t) => t.id === wahl) ? wahl : 'dark';
+  document.documentElement.dataset.theme = loeseThema(aktuelleWahl);
+  try {
+    localStorage.setItem('hd-thema', aktuelleWahl);
+  } catch {
+    /* Speicher gesperrt */
+  }
+}
+if (hellAbfrage && hellAbfrage.addEventListener) {
+  hellAbfrage.addEventListener('change', () => {
+    if (aktuelleWahl === 'auto') document.documentElement.dataset.theme = loeseThema('auto');
+  });
+}
+
 /** Uebertraegt die Einstellungen in CSS-Variablen und Theme-Attribute. */
 export function applySettings(settings) {
   const root = document.documentElement;
-  root.dataset.theme = settings.theme === 'light' ? 'light' : 'dark';
+  setzeThema(settings.theme);
   root.style.setProperty('--accent', settings.accent || '#38bdf8');
   root.style.setProperty('--frame-alpha', String((Number(settings.frameOpacity) || 0) / 100));
   root.style.setProperty('--frame-blur', `${Number(settings.frameBlur) || 0}px`);

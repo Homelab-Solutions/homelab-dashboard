@@ -96,9 +96,18 @@ function createRouter(store) {
     }
   });
 
-  router.post('/:id/2fa-reset', (req, res) => {
-    zf.ausschalten(Number(req.params.id));
-    res.json({ ok: true });
+  router.post('/:id/2fa-reset', async (req, res, next) => {
+    try {
+      const id = Number(req.params.id);
+      const target = await store.getUserById(id);
+      if (!target) throw new HttpError(404, 'Benutzer nicht gefunden.');
+      zf.ausschalten(id);
+      // Laufende Sitzungen des Kontos beenden (falls jemand Fremdes angemeldet ist)
+      await store.updateUser(id, { token_version: (target.token_version || 0) + 1 });
+      res.json({ ok: true });
+    } catch (err) {
+      next(err);
+    }
   });
 
   router.delete('/:id', async (req, res, next) => {

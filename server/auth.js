@@ -222,7 +222,11 @@ function requireAdmin(req, res, next) {
 
 const attempts = new Map();
 const MAX_ATTEMPTS = 8;
+// Schluessel, die mit "ip:" beginnen, zaehlen alle Fehlversuche einer Adresse
+// (gegen das Durchprobieren vieler Benutzernamen).
+const MAX_ATTEMPTS_IP = 30;
 const WINDOW_MS = 10 * 60 * 1000;
+const MAX_KEYS = 10000;
 
 function loginThrottle(key) {
   const now = Date.now();
@@ -230,7 +234,8 @@ function loginThrottle(key) {
   if (!entry || now - entry.first > WINDOW_MS) {
     return { blocked: false, retryInSec: 0 };
   }
-  if (entry.count >= MAX_ATTEMPTS) {
+  const limit = key.startsWith('ip:') ? MAX_ATTEMPTS_IP : MAX_ATTEMPTS;
+  if (entry.count >= limit) {
     return {
       blocked: true,
       retryInSec: Math.ceil((entry.first + WINDOW_MS - now) / 1000),
@@ -241,6 +246,11 @@ function loginThrottle(key) {
 
 function registerFailure(key) {
   const now = Date.now();
+  // Speicher begrenzen: abgelaufene Eintraege entfernen, notfalls die aeltesten
+  if (attempts.size >= MAX_KEYS) {
+    for (const [k, v] of attempts) if (now - v.first > WINDOW_MS) attempts.delete(k);
+    while (attempts.size >= MAX_KEYS) attempts.delete(attempts.keys().next().value);
+  }
   const entry = attempts.get(key);
   if (!entry || now - entry.first > WINDOW_MS) {
     attempts.set(key, { first: now, count: 1 });

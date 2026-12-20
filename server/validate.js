@@ -62,7 +62,10 @@ function normalizeImage(value, maxBytes, field) {
     }
     return v;
   }
-  if (/^https?:\/\//i.test(v) || v.startsWith('/')) return v.slice(0, 2048);
+  // Eigene Pfade ("/bild.png") ja, protokoll-relative Adressen ("//fremd.example") nein
+  if (/^https?:\/\//i.test(v) || (v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\'))) {
+    return v.slice(0, 2048);
+  }
   throw new HttpError(400, `${field}: nur http(s)-Adressen oder Bild-Uploads erlaubt.`);
 }
 
@@ -184,6 +187,15 @@ function normalizeCategoryOf(value, categories) {
   return result;
 }
 
+/** Eigene Suchmaschine: nur http(s)-Vorlagen (kein javascript: o. ae.). */
+function normalizeSearchUrl(value) {
+  const v = str(value, 512);
+  if (!v) return '';
+  return /^https?:\/\/[^\s]+$/i.test(v) ? v : '';
+}
+
+const THEMES = ['auto', 'dark', 'light', 'graphit', 'papier'];
+
 function normalizeSettings(input = {}) {
   const base = { ...DEFAULT_SETTINGS };
   const engine = str(input.searchEngine, 32).toLowerCase();
@@ -191,7 +203,7 @@ function normalizeSettings(input = {}) {
 
   return {
     ...base,
-    theme: input.theme === 'light' ? 'light' : 'dark',
+    theme: THEMES.includes(input.theme) ? input.theme : 'dark',
     accent: normalizeHex(input.accent, base.accent),
     backgroundImage: normalizeImage(
       input.backgroundImage,
@@ -202,7 +214,7 @@ function normalizeSettings(input = {}) {
     backgroundDim: num(input.backgroundDim, 0, 90, base.backgroundDim),
     searchEnabled: bool(input.searchEnabled, base.searchEnabled),
     searchEngine: SEARCH_ENGINES[engine] ? engine : base.searchEngine,
-    searchCustomUrl: str(input.searchCustomUrl, 512),
+    searchCustomUrl: normalizeSearchUrl(input.searchCustomUrl),
     searchTarget: input.searchTarget === 'same' ? 'same' : 'new',
     openIn: input.openIn === 'same' ? 'same' : 'new',
     layout: input.layout === 'free' ? 'free' : 'grid',
@@ -238,15 +250,56 @@ function normalizeUsername(value) {
 
 function checkPassword(value) {
   const v = typeof value === 'string' ? value : '';
-  if (v.length < 6) {
-    throw new HttpError(400, 'Das Passwort muss mindestens 6 Zeichen lang sein.');
+  if (v.length < 8) {
+    throw new HttpError(400, 'Das Passwort muss mindestens 8 Zeichen lang sein.');
   }
   if (v.length > 200) throw new HttpError(400, 'Das Passwort ist zu lang.');
   return v;
 }
 
+/** Benutzer aus einer Sicherung pruefen (Name, Rolle, Passwort-Hash im scrypt-Format). */
+function normalizeBackupUser(u) {
+  const id = Number(u && u.id);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, 'Ungueltige Benutzer-ID in der Sicherung.');
+  const username = normalizeUsername(u.username);
+  const hash = typeof u.password_hash === 'string' ? u.password_hash : '';
+  if (!/^scrypt\$\d{1,7}\$\d{1,3}\$\d{1,3}\$[0-9a-f]{16,128}\$[0-9a-f]{32,256}$/.test(hash)) {
+    throw new HttpError(400, `Ungueltiger Passwort-Hash fuer "${username}".`);
+  }
+  return {
+    id,
+    username,
+    display_name: str(u.display_name, 64) || username,
+    password_hash: hash,
+    role: u.role === 'admin' ? 'admin' : 'user',
+    must_change_password: Number(u.must_change_password) ? 1 : 0,
+    token_version: Math.max(0, Math.floor(Number(u.token_version) || 0)),
+    created_at: str(u.created_at, 40) || undefined,
+  };
+}
+
+/** Lesezeichen aus einer Sicherung: dieselben Regeln wie beim Anlegen, IDs bleiben. */
+function normalizeBackupBookmark(b, userIds) {
+  const id = Number(b && b.id);
+  const userId = Number(b && b.user_id);
+  if (!Number.isInteger(id) || id <= 0 || !userIds.has(userId)) return null;
+  try {
+    return {
+      ...normalizeBookmark(b),
+      id,
+      user_id: userId,
+      sort_order: Math.floor(num(b.sort_order, 0, 1e6, 0)),
+    };
+  } catch {
+    return null;
+  }
+}
+
 module.exports = {
   HttpError,
+  normalizeBackupUser,
+  normalizeBackupBookmark,
+  THEMES,
   normalizeBookmark,
   normalizeSettings,
   normalizeCategories,

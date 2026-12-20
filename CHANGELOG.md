@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.6.0 - 2026-12-20
+
+- Sicherheit: Die Icon-Suche ruft keine Adressen des Containers selbst (Loopback), keine Link-lokalen Adressen (z. B. Cloud-Metadaten) und kein Multicast mehr ab, auch nicht über Weiterleitungen oder DNS; Heimnetz-Adressen bleiben erlaubt. Übernommen werden nur noch echte Bilder (Dateisignatur), höchstens 30 Abrufe je Minute und Benutzer.
+- Sicherheit: Content-Security-Policy und weitere Schutz-Header; API-Antworten werden nicht zwischengespeichert.
+- Sicherheit: Die Wiederherstellung einer Vollsicherung prüft Benutzer (Name, Rolle, Passwort-Hash) und Lesezeichen (Adresse, Farben, Positionen) wie beim Anlegen; ungültige Einträge werden verworfen.
+- Sicherheit: Eigene Suchmaschine nur noch mit http(s)-Adresse; Bilder nicht mehr von protokoll-relativen Adressen (`//…`).
+- Sicherheit: Sperre nach 30 Fehlversuchen je Adresse (auch bei wechselnden Benutzernamen), begrenzter Speicher der Sperrliste; Bremse auch beim Ausschalten von 2FA.
+- Sicherheit: Neue Passwörter brauchen mindestens 8 Zeichen (vorher 6). Zurücksetzen der 2FA durch den Administrator beendet die Sitzungen des Kontos.
+- 2FA: Wiederherstellungscodes neu erzeugen (mit Passwort und Code), Anzeige der übrigen Codes, Schlüssel in Vierergruppen.
+- Notfall-Werkzeug: Option `--2fa-aus`; Dateien bleiben für die App lesbar, wenn das Werkzeug per `docker exec` als root läuft; Hinweis auf den nötigen Neustart.
+- Auge-Symbol in allen Passwortfeldern.
+- Designs: neu Automatisch, Graphit und Papier (zusätzlich zu Dunkel und Hell); die Wahl gilt schon beim ersten Bildaufbau und auf der Anmeldeseite. Kontrast aller Designs geprüft (mind. 4,5:1), Fokusrahmen für Tastaturbedienung, keine Animationen bei „Bewegung reduzieren“. Fehler behoben: Die Knöpfe „Hell“ in dunklen Designs waren kaum lesbar.
+- Telefon: Kategorie-Reiter mit 44 px Tippfläche; eigenes Symbol für „Datenspeicher“.
+- Schneller: gzip-Kompression für Seiten, Skripte und Stile (übertragene Datenmenge beim Laden etwa −68 %).
+- `.env.example` überarbeitet (Datenbankzeilen auskommentiert, damit die Umstellung in der Oberfläche nicht gesperrt ist); README neu und kürzer; `EXPORT-HINWEISE.md` entfernt.
+
 ## 1.5.1 - 2026-12-18
 
 - Sicherheit: `qs` auf 6.17.2 angehoben (bekannte Schwachstelle GHSA-6pq8-jhm2-2vcw in der von Express 4 mitgelieferten Version 6.16.0) per `overrides`.

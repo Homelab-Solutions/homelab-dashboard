@@ -413,14 +413,41 @@ function zeigeTfa(container) {
   }
 
   if (aktiv) {
+    const codesHtml = `
+      <p class="hint">Uebrige Wiederherstellungscodes: <b>${Number(state.user.tfaCodes) || 0}</b> von 8.</p>
+      <details class="tfa-neu"><summary>Neue Wiederherstellungscodes erzeugen</summary>
+        <div class="field"><label for="tfaNeuPw">Passwort</label><input type="password" id="tfaNeuPw" autocomplete="current-password"></div>
+        <div class="field"><label for="tfaNeuCode">Aktueller Code aus der App</label><input type="text" id="tfaNeuCode" autocomplete="one-time-code" inputmode="numeric"></div>
+        <button class="btn" id="tfaNeu">Neue Codes erzeugen</button>
+        <small class="hint">Die bisherigen Codes werden damit ungueltig.</small>
+      </details>`;
+    const bindNeu = () => {
+      const knopf = area.querySelector('#tfaNeu');
+      if (!knopf) return;
+      knopf.addEventListener('click', async () => {
+        try {
+          const res = await api.tfaCodes(area.querySelector('#tfaNeuPw').value, area.querySelector('#tfaNeuCode').value.trim());
+          await loadSession();
+          area.innerHTML = `<p class="notice notice-warn"><b>Neue Wiederherstellungscodes</b>: Jeder Code gilt einmal. Jetzt notieren, sie werden nicht noch einmal angezeigt.</p>
+            <pre id="tfaCodes"></pre>
+            <button class="btn" id="tfaFertig">Fertig</button>`;
+          area.querySelector('#tfaCodes').textContent = res.codes.join('\n');
+          area.querySelector('#tfaFertig').addEventListener('click', () => rerender());
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    };
     if (pflicht) {
-      area.innerHTML = '<small class="hint">Der Administrator verlangt 2FA, sie kann nicht ausgeschaltet werden.</small>';
+      area.innerHTML = codesHtml + '<small class="hint">Der Administrator verlangt 2FA, sie kann nicht ausgeschaltet werden.</small>';
+      bindNeu();
       return;
     }
-    area.innerHTML = `
+    area.innerHTML = codesHtml + `
       <div class="field"><label for="tfaPw">Passwort</label><input type="password" id="tfaPw" autocomplete="current-password"></div>
       <div class="field"><label for="tfaOff">Code (oder Wiederherstellungscode)</label><input type="text" id="tfaOff" autocomplete="one-time-code"></div>
       <button class="btn" id="tfaDisable">2FA ausschalten</button>`;
+    bindNeu();
     area.querySelector('#tfaDisable').addEventListener('click', async () => {
       try {
         await api.tfaDisable(area.querySelector('#tfaPw').value, area.querySelector('#tfaOff').value.trim());
@@ -441,7 +468,7 @@ function zeigeTfa(container) {
       area.innerHTML = `
         <p>1. Authenticator-App oeffnen (z. B. Aegis, Google oder Microsoft Authenticator) und scannen:</p>
         <p><img alt="QR-Code fuer die Authenticator-App" width="220" height="220" id="tfaQr"></p>
-        <p>Oder den Schluessel eintragen: <code>${esc(r.geheimnis)}</code></p>
+        <p>Oder den Schluessel von Hand eintragen: <code class="tfa-schluessel">${esc(String(r.geheimnis).replace(/(.{4})/g, '$1 ').trim())}</code></p>
         <div class="field"><label for="tfaCode">2. Den 6-stelligen Code aus der App eingeben</label>
           <input type="text" id="tfaCode" autocomplete="one-time-code" inputmode="numeric"></div>
         <button class="btn btn-primary" id="tfaOk">Bestaetigen und aktivieren</button>`;

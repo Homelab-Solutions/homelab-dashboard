@@ -6,6 +6,7 @@
 
 import { api } from './api.js';
 import { esc, icon, toast } from './util.js';
+import { passwortAugen } from './passwort-auge.js';
 import { applyLook, loadBookmarks, loadSession, loadSettings, state } from './state.js';
 
 import * as home from './views/home.js';
@@ -22,7 +23,7 @@ const NAV = [
   { view: 'apps', ico: 'apps', label: 'Anwendungen' },
   { view: 'users', ico: 'users', label: 'Benutzer' },
   { view: 'settings', ico: 'settings', label: 'Einstellungen' },
-  { view: 'storage', ico: 'settings', label: 'Datenspeicher', nurAdmin: true },
+  { view: 'storage', ico: 'database', label: 'Datenspeicher', nurAdmin: true },
 ];
 
 function currentView() {
@@ -239,6 +240,7 @@ async function loadData() {
 }
 
 async function boot() {
+  passwortAugen();
   try {
     const user = await loadSession();
     if (!user) {

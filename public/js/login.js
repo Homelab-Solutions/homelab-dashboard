@@ -2,6 +2,9 @@
 
 import { api } from './api.js';
 import { $ } from './util.js';
+import { passwortAugen } from './passwort-auge.js';
+
+passwortAugen();
 
 const form = $('#loginForm');
 const username = $('#username');

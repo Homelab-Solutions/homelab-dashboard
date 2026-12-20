@@ -13,7 +13,7 @@
   <Privileged>false</Privileged>
   <Support>https://github.com/homelab-solutions/homelab-dashboard/issues</Support>
   <Project>https://github.com/homelab-solutions/homelab-dashboard</Project>
-  <Overview>Startseite für das Homelab: Lesezeichen als Kacheln, mehrere Benutzer mit Anmeldung und optionale Anbindung an eine MariaDB-Datenbank. Erste Anmeldung: Benutzer admin, Passwort admin (muss sofort geändert werden).</Overview>
+  <Overview>Startseite für das Homelab: Lesezeichen als Kacheln mit Suche, Tags und Kategorien, mehrere Benutzer mit Zwei-Faktor-Anmeldung, fünf Designs, Datei-Speicher oder optional MariaDB. Erste Anmeldung: Benutzer admin, Passwort admin (muss sofort geändert werden).</Overview>
   <Category>Tools:Utilities</Category>
   <WebUI>http://[IP]:[PORT:3002]/</WebUI>
   <TemplateURL>https://raw.githubusercontent.com/homelab-solutions/homelab-dashboard/main/templates/homelab-dashboard.xml</TemplateURL>
