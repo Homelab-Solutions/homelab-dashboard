@@ -10,6 +10,7 @@ const zf = require('./zweiFaktor');
 const network = require('./network');
 const { initStore } = require('./store');
 const { HttpError } = require('./validate');
+const { erzeugeSchutz, haerteServer, nichtGefunden } = require('./schutz.cjs');
 
 const authRoutes = require('./routes/auth');
 const bookmarkRoutes = require('./routes/bookmarks');
@@ -26,6 +27,23 @@ async function main() {
   // Kein pauschales "trust proxy": X-Forwarded-For/-Proto werden nur fuer
   // Anfragen von TRUSTED_PROXIES ausgewertet (siehe server/network.js).
   app.disable('x-powered-by');
+
+  // Schutz gegen Suchlaeufe und Rateversuche (schutz.cjs). Interne Adressen werden nie gesperrt.
+  const schutz = erzeugeSchutz({
+    hinterProxy: process.env.HINTER_PROXY !== '0',
+    maxJeMinute: 600,
+    entsperrDatei: path.join(config.dataDir, 'entsperren.txt'),
+    melde: (liste) => {
+      for (const e of liste) console.warn(`[schutz] ${e.adresse}: ${e.grund}${e.bis ? ` (gesperrt bis ${e.bis})` : ''}`);
+    },
+  });
+  app.use(schutz.middleware);
+  app.use('/api/auth/login', (req, res, next) => {
+    res.once('finish', () => {
+      if (req.method === 'POST' && res.statusCode === 401) schutz.vermerke(req.schutzQuelle, 'abgewiesen');
+    });
+    next();
+  });
 
   // gzip fuer Seiten, Skripte, Stile und JSON (Bilder sind schon komprimiert)
   app.use(compression({ threshold: 1024 }));
@@ -140,11 +158,8 @@ async function main() {
     })
   );
 
-  // Alles Weitere gehoert zur Single-Page-Anwendung
-  app.use((req, res) => {
-    if (!req.user) return res.redirect('/login');
-    sendPage(res, 'index.html');
-  });
+  // Die Oberflaeche nutzt nur "/" und "/login": alles andere gibt es nicht
+  app.use(nichtGefunden);
 
   /* --------------------------- Fehlerbehandlung -------------------------- */
 
@@ -164,6 +179,8 @@ async function main() {
       `[server] Homelab Dashboard laeuft auf http://${config.host}:${config.port} (Storage: ${store.mode})`
     );
   });
+
+  haerteServer(server, { requestMs: 10 * 60 * 1000 });
 
   const shutdown = (signal) => {
     console.log(`[server] ${signal} empfangen - beende Dienst.`);

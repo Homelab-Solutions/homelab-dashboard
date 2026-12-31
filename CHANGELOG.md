@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 - 2026-12-30
+
+- Sicherheit: Schutz gegen Suchläufe und Angriffe. Köderwege (`/.env`, `/wp-login.php` …), viele unbekannte Adressen oder viele falsche Anmeldungen sperren fremde Adressen zeitweise (1 Stunde, bei Wiederholung länger); das eigene Netz wird nie gesperrt. Höchstens 600 Anfragen je Minute je fremder Adresse. Gesperrte Adressen stehen im Protokoll; entsperren: Adresse in `entsperren.txt` im Datenordner schreiben oder neu starten.
+- Unbekannte Adressen erhalten eine leere 404-Antwort statt der Startseite bzw. Weiterleitung zur Anmeldung.
+- Zeitlimit für den Empfang von Anfragen.
+
 ## 1.6.0 - 2026-12-20
 
 - Sicherheit: Die Icon-Suche ruft keine Adressen des Containers selbst (Loopback), keine Link-lokalen Adressen (z. B. Cloud-Metadaten) und kein Multicast mehr ab, auch nicht über Weiterleitungen oder DNS; Heimnetz-Adressen bleiben erlaubt. Übernommen werden nur noch echte Bilder (Dateisignatur), höchstens 30 Abrufe je Minute und Benutzer.

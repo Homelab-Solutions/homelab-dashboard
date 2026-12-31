@@ -1,5 +1,7 @@
 # Homelab Dashboard
 
+![Homelab Dashboard](docs/screenshots/titelbild-homelab_dashboard.png)
+
 Startseite für das Heimnetz: alle Dienste als farbige Kacheln auf einer Seite,
 mit Suche, Tags, Kategorien und mehreren Benutzern. Läuft als Docker-Container,
 speichert in einer Datei oder optional in MariaDB.
@@ -24,6 +26,8 @@ speichert in einer Datei oder optional in MariaDB.
 - **Datenspeicher:** Datei (Standard) oder MariaDB; Umstellung in der Oberfläche
   (Administrator → Datenspeicher).
 - Responsiv: auf Telefon und Tablet mit Navigationsleiste unten.
+
+**Schutz gegen Suchläufe:** Köderwege, viele unbekannte Adressen oder falsche Anmeldungen sperren fremde Adressen zeitweise; das eigene Netz wird nie gesperrt. Entsperren: Adresse in `entsperren.txt` im Datenordner schreiben oder neu starten. Hinter einem eigenen Proxy wird die Adresse aus `X-Forwarded-For` übernommen (abschalten: `HINTER_PROXY=0`).
 
 ## Schnellstart
 
